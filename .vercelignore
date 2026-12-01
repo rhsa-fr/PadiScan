@@ -1,0 +1,30 @@
+# Flutter app (parallel packet owns its config)
+app/
+# Python pipeline & datasets
+tools/
+data/
+models/
+results/
+presentation_samples/
+test_external_images/
+docs/
+assets/
+src/
+# Release artifacts
+release/
+*.apk
+*.aab
+*.zip
+# Notebooks & Python caches
+*.ipynb
+__pycache__/
+*.py[cod]
+# Local docs / editor state
+*.docx
+.agents/
+.commandcode/
+# Local secrets & deps
+.env*
+node_modules/
+.vercel/
+*.log

@@ -22,6 +22,10 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
   bool _isLoading = false;
   String? _error;
 
+  /// True bila pengguna meminta rencana AI, tetapi yang tersaji panduan offline
+  /// karena server AI tidak terjangkau.
+  bool _aiFallback = false;
+
   @override
   void initState() {
     super.initState();
@@ -39,6 +43,7 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
     setState(() {
       _isLoading = true;
       _error = null;
+      _aiFallback = false;
     });
 
     try {
@@ -47,6 +52,9 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
       setState(() {
         _recommendation = recommendation;
         _error = null;
+        // Permintaan AI yang dijawab panduan offline berarti server tidak
+        // terjangkau, jadi pengguna harus tahu rencananya bukan hasil AI.
+        _aiFallback = !recommendation.isFromLlm;
         _isLoading = false;
       });
       final saved = await HistoryService.saveResult(
@@ -79,6 +87,7 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
     setState(() {
       _recommendation = offline;
       _error = null;
+      _aiFallback = false;
       _isLoading = false;
     });
     final saved = await HistoryService.saveResult(
@@ -222,11 +231,23 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
       );
     }
 
+    final isAiFallback = _aiFallback && !rec.isFromLlm;
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
       children: [
         if (_error != null) ...[
           NoteStrip(tone: NoteTone.danger, text: _error!),
+          const SizedBox(height: 12),
+        ],
+        if (isAiFallback) ...[
+          const NoteStrip(
+            tone: NoteTone.warning,
+            icon: Icons.wifi_off_rounded,
+            text:
+                'AI tidak terjangkau. Rencana di bawah ini panduan offline, '
+                'bukan hasil analisis AI.',
+          ),
           const SizedBox(height: 12),
         ],
         if (widget.result.isSimulated) ...[
@@ -249,7 +270,9 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
         Text(rec.summary, style: AppTheme.body),
         const SizedBox(height: 16),
         _ProtocolBand(recommendation: rec),
-        if (!rec.isFromLlm) ...[
+        // Saat fallback, strip di atas sudah menjelaskan sebabnya; strip
+        // panduan offline tetap dipakai untuk jalur offline yang dipilih user.
+        if (!rec.isFromLlm && !isAiFallback) ...[
           const SizedBox(height: 12),
           const NoteStrip(
             tone: NoteTone.warning,
@@ -356,7 +379,7 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
           child: OutlinedButton.icon(
             onPressed: _load,
             icon: const Icon(Icons.auto_awesome_rounded, size: 18),
-            label: const Text('Susun ulang'),
+            label: Text(isAiFallback ? 'Coba lagi' : 'Susun ulang'),
           ),
         ),
       ],

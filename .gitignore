@@ -40,3 +40,6 @@ Thumbs.db
 *.apk
 *.aab
 test_external_images/
+
+.vercel
+.env*
