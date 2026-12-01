@@ -43,3 +43,5 @@ test_external_images/
 
 .vercel
 .env*
+
+node_modules/
