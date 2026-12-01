@@ -205,24 +205,55 @@ class _EducationScreenState extends State<EducationScreen> {
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 104),
         children: [
-          TextField(
-            controller: _searchController,
-            onChanged: (value) => setState(() => _query = value.trim()),
-            textInputAction: TextInputAction.search,
-            decoration: InputDecoration(
-              hintText: 'Cari penyakit, gejala, atau kata kunci',
-              prefixIcon: const Icon(Icons.search_rounded, size: 20),
-              suffixIcon: _query.isEmpty
-                  ? null
-                  : IconButton(
-                      icon: const Icon(Icons.close_rounded, size: 18),
-                      onPressed: () {
-                        _searchController.clear();
-                        setState(() => _query = '');
-                      },
-                    ),
+          FieldCard(
+            padding: EdgeInsets.zero,
+            child: TextField(
+              controller: _searchController,
+              onChanged: (value) => setState(() => _query = value.trim()),
+              textInputAction: TextInputAction.search,
+              style: AppTheme.body.copyWith(color: AppTheme.onSurface),
+              cursorColor: AppTheme.primary,
+              decoration: InputDecoration(
+                hintText: 'Cari penyakit, gejala, atau kata kunci',
+                hintStyle: AppTheme.body.copyWith(fontSize: 14),
+                filled: false,
+                prefixIcon: const Icon(
+                  Icons.search_rounded,
+                  size: 20,
+                  color: AppTheme.onSurfaceVariant,
+                ),
+                suffixIcon: _query.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        color: AppTheme.onSurfaceVariant,
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() => _query = '');
+                        },
+                      ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 4,
+                  vertical: 16,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppTheme.radiusPill),
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppTheme.radiusPill),
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppTheme.radiusPill),
+                  borderSide: const BorderSide(
+                    color: AppTheme.primary,
+                    width: 1.4,
+                  ),
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -260,11 +291,15 @@ class _EducationScreenState extends State<EducationScreen> {
                 children: [
                   for (var i = 0; i < 3; i++) ...[
                     _ScanTip(
-                      index: i + 1,
+                      icon: const [
+                        Icons.crop_free_rounded,
+                        Icons.wb_sunny_rounded,
+                        Icons.center_focus_strong_rounded,
+                      ][i],
                       title: const [
                         'Satu daun, satu bingkai',
                         'Cahaya cukup, tanpa bayangan',
-                        'Fokus pada lesi'
+                        'Fokus pada lesi',
                       ][i],
                       text: const [
                         'Isi bingkai dengan satu helai daun. Latar sawah yang '
@@ -299,8 +334,7 @@ class _EducationScreenState extends State<EducationScreen> {
                 children: [
                   for (var i = 0; i < diseases.length; i++) ...[
                     _DiseaseTile(disease: diseases[i]),
-                    if (i < diseases.length - 1)
-                      const Hairline(indent: 16),
+                    if (i < diseases.length - 1) const Hairline(indent: 14),
                   ],
                 ],
               ),
@@ -312,24 +346,17 @@ class _EducationScreenState extends State<EducationScreen> {
             meta: '${articles.length} panduan',
           ),
           const SizedBox(height: 10),
-          if (articles.isEmpty)
-            const _NoResult()
-          else
-            FieldCard(
-              padding: EdgeInsets.zero,
-              child: Column(
-                children: [
-                  for (var i = 0; i < articles.length; i++) ...[
-                    _ArticleRow(
-                      article: articles[i],
-                      onTap: () => _openArticle(articles[i]),
-                    ),
-                    if (i < articles.length - 1)
-                      const Hairline(indent: 16),
-                  ],
-                ],
+          if (articles.isEmpty) const _NoResult(),
+          if (articles.isNotEmpty)
+            for (var i = 0; i < articles.length; i++) ...[
+              MenuTile(
+                icon: Icons.menu_book_rounded,
+                title: articles[i]['title']!,
+                subtitle: '${articles[i]['tag']} • ${articles[i]['read']} baca',
+                onTap: () => _openArticle(articles[i]),
               ),
-            ),
+              if (i < articles.length - 1) const SizedBox(height: 8),
+            ],
         ],
       ),
     );
@@ -355,28 +382,29 @@ class _CategoryChip extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 44),
         child: Material(
-          color: Colors.transparent,
+          type: MaterialType.transparency,
           child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(AppTheme.radiusPill),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 160),
               alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               decoration: BoxDecoration(
-                color: selected ? AppTheme.primary : AppTheme.card,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(
-                  color: selected ? AppTheme.primary : AppTheme.line,
-                ),
+                color: selected
+                    ? AppTheme.primaryFixed
+                    : AppTheme.surfaceContainer,
+                borderRadius: BorderRadius.circular(AppTheme.radiusPill),
               ),
               child: Text(
                 label,
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 12,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                  color: selected ? Colors.white : AppTheme.onSurface,
+                style: AppTheme.label.copyWith(
+                  fontSize: 12.5,
+                  letterSpacing: 0,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                  color: selected
+                      ? AppTheme.primary
+                      : AppTheme.onSurfaceVariant,
                 ),
               ),
             ),
@@ -395,21 +423,23 @@ class _FeatureCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-          child: Container(
-            color: AppTheme.night,
+    final onFeatured = Theme.of(context).colorScheme.onPrimaryContainer;
+
+    return FieldCard(
+      padding: EdgeInsets.zero,
+      color: AppTheme.primaryContainer,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
             child: Stack(
               children: [
                 const Positioned.fill(
                   child: ContourPattern(
                     color: AppTheme.primaryLight,
-                    opacity: 0.16,
+                    opacity: 0.18,
                   ),
                 ),
                 Padding(
@@ -420,7 +450,7 @@ class _FeatureCard extends StatelessWidget {
                       Text(
                         article['title']!,
                         style: AppTheme.h1.copyWith(
-                          color: Colors.white,
+                          color: onFeatured,
                           fontSize: 21,
                           height: 1.25,
                         ),
@@ -429,7 +459,7 @@ class _FeatureCard extends StatelessWidget {
                       Text(
                         article['summary']!,
                         style: AppTheme.body.copyWith(
-                          color: Colors.white.withValues(alpha: 0.72),
+                          color: onFeatured.withValues(alpha: 0.8),
                           fontSize: 12.5,
                         ),
                       ),
@@ -439,7 +469,7 @@ class _FeatureCard extends StatelessWidget {
                           Text(
                             '${article['read']} baca',
                             style: AppTheme.caption.copyWith(
-                              color: Colors.white.withValues(alpha: 0.6),
+                              color: onFeatured.withValues(alpha: 0.78),
                             ),
                           ),
                           const Spacer(),
@@ -447,13 +477,13 @@ class _FeatureCard extends StatelessWidget {
                             width: 32,
                             height: 32,
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.12),
+                              color: onFeatured.withValues(alpha: 0.16),
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.arrow_outward_rounded,
                               size: 17,
-                              color: Colors.white,
+                              color: onFeatured,
                             ),
                           ),
                         ],
@@ -471,13 +501,9 @@ class _FeatureCard extends StatelessWidget {
 }
 
 class _ScanTip extends StatelessWidget {
-  const _ScanTip({
-    required this.index,
-    required this.title,
-    required this.text,
-  });
+  const _ScanTip({required this.icon, required this.title, required this.text});
 
-  final int index;
+  final IconData icon;
   final String title;
   final String text;
 
@@ -488,32 +514,15 @@ class _ScanTip extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 26,
-            height: 26,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: AppTheme.primaryFixed,
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child: Text(
-              '$index',
-              style: const TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-                color: AppTheme.primary,
-              ),
-            ),
-          ),
-          const SizedBox(width: 11),
+          IconBadge(icon: icon, background: AppTheme.primaryFixed),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title, style: AppTheme.bodyStrong),
-                const SizedBox(height: 2),
-                Text(text, style: AppTheme.caption.copyWith(fontSize: 11.5)),
+                const SizedBox(height: 3),
+                Text(text, style: AppTheme.caption),
               ],
             ),
           ),
@@ -523,6 +532,18 @@ class _ScanTip extends StatelessWidget {
   }
 }
 
+/// Ikon dan warna per jenis patogen pada katalog, supaya penandanya terbaca
+/// sebelum teksnya.
+(IconData, Color, Color) _tagVisual(String tag) {
+  if (tag.startsWith('Bakteri')) {
+    return (Icons.coronavirus_rounded, AppTheme.water, AppTheme.waterSoft);
+  }
+  if (tag.startsWith('Jamur')) {
+    return (Icons.grain_rounded, AppTheme.ochre, AppTheme.ochreSoft);
+  }
+  return (Icons.eco_rounded, AppTheme.primary, AppTheme.primaryFixed);
+}
+
 class _DiseaseTile extends StatelessWidget {
   const _DiseaseTile({required this.disease});
 
@@ -530,43 +551,50 @@ class _DiseaseTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tag = disease['tag'] as String;
+    final (icon, accent, tint) = _tagVisual(tag);
+
     return Theme(
       data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
       child: ExpansionTile(
-        tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+        tilePadding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+        childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
         shape: const Border(),
         collapsedShape: const Border(),
+        iconColor: AppTheme.primary,
+        collapsedIconColor: AppTheme.onSurfaceVariant,
+        leading: IconBadge(icon: icon, color: accent, background: tint),
         title: Row(
           children: [
             Expanded(
               child: Text(
                 disease['name'] as String,
-                style: AppTheme.bodyStrong.copyWith(fontSize: 14),
+                style: AppTheme.bodyStrong,
               ),
             ),
             const SizedBox(width: 8),
-            Pill(
-              label: disease['tag'] as String,
-              foreground: AppTheme.primary,
-              background: AppTheme.primaryFixed,
-              dense: true,
-            ),
+            Pill(label: tag, foreground: accent, background: tint, dense: true),
           ],
         ),
-        subtitle: Text(
-          disease['latin'] as String,
-          style: AppTheme.caption.copyWith(fontStyle: FontStyle.italic),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Text(
+            disease['latin'] as String,
+            style: AppTheme.caption.copyWith(fontStyle: FontStyle.italic),
+          ),
         ),
         children: [
           Text(disease['desc'] as String, style: AppTheme.body),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.warning_amber_rounded,
-                  size: 15, color: AppTheme.ochre),
+              const Icon(
+                Icons.warning_amber_rounded,
+                size: 16,
+                color: AppTheme.ochre,
+              ),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -580,49 +608,6 @@ class _DiseaseTile extends StatelessWidget {
             ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _ArticleRow extends StatelessWidget {
-  const _ArticleRow({required this.article, required this.onTap});
-
-  final Map<String, String> article;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    article['title']!,
-                    style: AppTheme.bodyStrong.copyWith(fontSize: 13.5),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    '${article['tag']} • ${article['read']} baca',
-                    style: AppTheme.caption,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 10),
-            const Icon(
-              Icons.arrow_forward_rounded,
-              size: 17,
-              color: AppTheme.secondary,
-            ),
-          ],
-        ),
       ),
     );
   }

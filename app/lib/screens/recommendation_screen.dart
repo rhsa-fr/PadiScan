@@ -157,15 +157,12 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
           if (_recommendation != null)
             IconButton(
               tooltip: 'Salin rencana',
-              icon: const Icon(Icons.copy_all_outlined),
+              icon: const Icon(Icons.copy_all_rounded),
               onPressed: _copyPlan,
             ),
         ],
       ),
-      body: SafeArea(
-        top: false,
-        child: _buildBody(),
-      ),
+      body: SafeArea(top: false, child: _buildBody()),
     );
   }
 
@@ -178,9 +175,10 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: [
           EmptyPanel(
-            icon: Icons.cloud_off_outlined,
+            icon: Icons.cloud_off_rounded,
             title: 'Rencana AI belum tersusun',
-            message: _error ??
+            message:
+                _error ??
                 'Rencana belum bisa disusun. Periksa koneksi, atau pakai '
                     'panduan offline di bawah.',
             action: Column(
@@ -198,7 +196,7 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
                   width: double.infinity,
                   child: OutlinedButton.icon(
                     onPressed: _useOffline,
-                    icon: const Icon(Icons.menu_book_outlined, size: 18),
+                    icon: const Icon(Icons.menu_book_rounded, size: 18),
                     label: const Text('Pakai panduan offline'),
                   ),
                 ),
@@ -258,10 +256,7 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
           child: Column(
             children: [
               for (var i = 0; i < rec.immediateActions.length; i++) ...[
-                _NumberedAction(
-                  index: i + 1,
-                  text: rec.immediateActions[i],
-                ),
+                _NumberedAction(index: i + 1, text: rec.immediateActions[i]),
                 if (i < rec.immediateActions.length - 1) const Hairline(),
               ],
             ],
@@ -273,10 +268,16 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
           meta: '${rec.treatment.length} langkah sesuai kondisi petak',
         ),
         const SizedBox(height: 10),
-        for (final step in rec.treatment) ...[
-          _TreatmentTile(step: step),
-          const SizedBox(height: 10),
-        ],
+        FieldCard(
+          child: Column(
+            children: [
+              for (var i = 0; i < rec.treatment.length; i++) ...[
+                _TreatmentTile(step: rec.treatment[i]),
+                if (i < rec.treatment.length - 1) const Hairline(),
+              ],
+            ],
+          ),
+        ),
         if (rec.prevention.isNotEmpty) ...[
           const SizedBox(height: 12),
           const SectionTitle(
@@ -294,8 +295,11 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
                     children: [
                       const Padding(
                         padding: EdgeInsets.only(top: 6),
-                        child: Icon(Icons.circle,
-                            size: 5, color: AppTheme.primaryContainer),
+                        child: Icon(
+                          Icons.circle_rounded,
+                          size: 5,
+                          color: AppTheme.primaryContainer,
+                        ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -303,8 +307,7 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
                       ),
                     ],
                   ),
-                  if (i < rec.prevention.length - 1)
-                    const SizedBox(height: 10),
+                  if (i < rec.prevention.length - 1) const SizedBox(height: 10),
                 ],
               ],
             ),
@@ -322,24 +325,22 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
           style: AppTheme.caption.copyWith(fontSize: 10.5, height: 1.5),
         ),
         const SizedBox(height: 20),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: _load,
-                icon: const Icon(Icons.auto_awesome, size: 17),
-                label: const Text('Susun ulang'),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: _copyPlan,
-                icon: const Icon(Icons.copy_all_outlined, size: 17),
-                label: const Text('Salin'),
-              ),
-            ),
-          ],
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            onPressed: _copyPlan,
+            icon: const Icon(Icons.copy_all_rounded, size: 18),
+            label: const Text('Salin'),
+          ),
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: _load,
+            icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+            label: const Text('Susun ulang'),
+          ),
         ),
       ],
     );
@@ -354,35 +355,17 @@ class _SourceLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isLlm = recommendation.isFromLlm;
-    final color = isLlm ? AppTheme.primary : AppTheme.ochre;
-    final background = isLlm ? AppTheme.primaryFixed : AppTheme.ochreSoft;
+    final model = recommendation.model ?? '';
+    final parts = [
+      isLlm ? 'Disusun AI' : 'Panduan offline',
+      _relativeTime(recommendation.generatedAt),
+      if (model.isNotEmpty) model,
+    ];
 
-    return Row(
-      children: [
-        Pill(
-          label: isLlm ? 'DISUSUN AI' : 'PANDUAN OFFLINE',
-          foreground: color,
-          background: background,
-          icon: isLlm ? Icons.auto_awesome : Icons.menu_book_outlined,
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            _relativeTime(recommendation.generatedAt),
-            style: AppTheme.caption,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        if (isLlm && recommendation.model != null)
-          Flexible(
-            child: Text(
-              recommendation.model!,
-              style: AppTheme.caption.copyWith(fontSize: 10),
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.right,
-            ),
-          ),
-      ],
+    return NoteStrip(
+      tone: isLlm ? NoteTone.success : NoteTone.warning,
+      icon: isLlm ? Icons.auto_awesome_rounded : Icons.menu_book_rounded,
+      text: parts.join(' • '),
     );
   }
 }
@@ -402,22 +385,19 @@ class _ProtocolBand extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = riskColor(recommendation.riskLevel);
+    final risk = riskColor(recommendation.riskLevel);
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-        color: AppTheme.night,
+    return FieldCard(
+      padding: EdgeInsets.zero,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         child: Stack(
           children: [
-            const Positioned.fill(
-              child: ContourPattern(
-                color: AppTheme.primaryLight,
-                opacity: 0.14,
-              ),
+            Positioned.fill(
+              child: ContourPattern(color: AppTheme.primary, opacity: 0.06),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
               child: Row(
                 children: [
                   Expanded(
@@ -427,40 +407,22 @@ class _ProtocolBand extends StatelessWidget {
                         Text(
                           'TINGKAT RISIKO',
                           style: AppTheme.label.copyWith(
-                            color: Colors.white.withValues(alpha: 0.55),
+                            color: AppTheme.onSurfaceVariant,
                           ),
                         ),
-                        const SizedBox(height: 5),
-                        Row(
-                          children: [
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                color: color,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 7),
-                            Text(
-                              recommendation.riskLevel.label,
-                              style: const TextStyle(
-                                fontFamily: AppTheme.fontFamily,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Pill(
+                            label: recommendation.riskLevel.label,
+                            foreground: risk,
+                            background: risk.withValues(alpha: 0.14),
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  Container(
-                    width: 1,
-                    height: 38,
-                    color: Colors.white.withValues(alpha: 0.14),
-                  ),
+                  Container(width: 1, height: 44, color: AppTheme.line),
                   const SizedBox(width: 16),
                   Expanded(
                     child: Column(
@@ -469,17 +431,14 @@ class _ProtocolBand extends StatelessWidget {
                         Text(
                           'JENDELA TINDAKAN',
                           style: AppTheme.label.copyWith(
-                            color: Colors.white.withValues(alpha: 0.55),
+                            color: AppTheme.onSurfaceVariant,
                           ),
                         ),
-                        const SizedBox(height: 5),
+                        const SizedBox(height: 8),
                         Text(
                           recommendation.actionWindow,
-                          style: const TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontSize: 15,
+                          style: AppTheme.bodyStrong.copyWith(
                             fontWeight: FontWeight.w800,
-                            color: Colors.white,
                           ),
                         ),
                       ],
@@ -508,28 +467,28 @@ class _NumberedAction extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Geometri mengikuti IconBadge (44 px, radius 16); angkanya perlu
+          // Text, sedangkan IconBadge hanya menerima IconData.
           Container(
-            width: 24,
-            height: 24,
+            width: 44,
+            height: 44,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: AppTheme.primaryFixed,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(16),
             ),
             child: Text(
               '$index',
-              style: const TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w800,
+              style: AppTheme.numeric.copyWith(
+                fontSize: 15,
                 color: AppTheme.primary,
               ),
             ),
           ),
-          const SizedBox(width: 11),
+          const SizedBox(width: 12),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.only(top: 2),
+              padding: const EdgeInsets.only(top: 11),
               child: Text(text, style: AppTheme.body),
             ),
           ),
@@ -545,49 +504,42 @@ class _TreatmentTile extends StatelessWidget {
   final TreatmentStep step;
 
   (IconData, Color, Color) get _visual => switch (step.kind) {
-        TreatmentKind.kimia => (
-            Icons.science_outlined,
-            AppTheme.water,
-            AppTheme.waterSoft,
-          ),
-        TreatmentKind.biologi => (
-            Icons.spa_outlined,
-            AppTheme.primary,
-            AppTheme.primaryFixed,
-          ),
-        TreatmentKind.kultur => (
-            Icons.agriculture_outlined,
-            AppTheme.ochre,
-            AppTheme.ochreSoft,
-          ),
-        TreatmentKind.air => (
-            Icons.water_drop_outlined,
-            AppTheme.water,
-            AppTheme.waterSoft,
-          ),
-      };
+    TreatmentKind.kimia => (
+      Icons.science_rounded,
+      AppTheme.water,
+      AppTheme.waterSoft,
+    ),
+    TreatmentKind.biologi => (
+      Icons.spa_rounded,
+      AppTheme.primary,
+      AppTheme.primaryFixed,
+    ),
+    TreatmentKind.kultur => (
+      Icons.agriculture_rounded,
+      AppTheme.ochre,
+      AppTheme.ochreSoft,
+    ),
+    TreatmentKind.air => (
+      Icons.water_drop_rounded,
+      AppTheme.water,
+      AppTheme.waterSoft,
+    ),
+  };
 
   @override
   Widget build(BuildContext context) {
     final (icon, fg, bg) = _visual;
 
-    return FieldCard(
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: bg,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, size: 19, color: fg),
-              ),
-              const SizedBox(width: 11),
+              IconBadge(icon: icon, color: fg, background: bg),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -596,8 +548,8 @@ class _TreatmentTile extends StatelessWidget {
                       step.kind.label.toUpperCase(),
                       style: AppTheme.label.copyWith(color: fg),
                     ),
-                    const SizedBox(height: 2),
-                    Text(step.title, style: AppTheme.h2.copyWith(fontSize: 14.5)),
+                    const SizedBox(height: 3),
+                    Text(step.title, style: AppTheme.bodyStrong),
                   ],
                 ),
               ),
@@ -633,36 +585,72 @@ class _LoadingPlan extends StatelessWidget {
               label: 'MENYUSUN RENCANA',
               foreground: AppTheme.primary,
               background: AppTheme.primaryFixed,
-              icon: Icons.auto_awesome,
+              icon: Icons.auto_awesome_rounded,
             ),
           ],
         ),
-        const SizedBox(height: 18),
-        const SkeletonBox(height: 26, width: 280, radius: 8),
-        const SizedBox(height: 10),
-        const SkeletonBox(height: 26, width: 200, radius: 8),
-        const SizedBox(height: 18),
-        const SkeletonBox(height: 12),
-        const SizedBox(height: 8),
-        const SkeletonBox(height: 12),
-        const SizedBox(height: 8),
-        const SkeletonBox(height: 12, width: 260),
-        const SizedBox(height: 20),
-        Container(
-          height: 74,
-          decoration: BoxDecoration(
-            color: AppTheme.night,
-            borderRadius: BorderRadius.circular(18),
+        const SizedBox(height: 14),
+        const FieldCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SkeletonBox(height: 24, width: 250, radius: 8),
+              SizedBox(height: 10),
+              SkeletonBox(height: 24, width: 180, radius: 8),
+              SizedBox(height: 18),
+              SkeletonBox(height: 11),
+              SizedBox(height: 8),
+              SkeletonBox(height: 11),
+              SizedBox(height: 8),
+              SkeletonBox(height: 11, width: 210),
+            ],
           ),
         ),
-        const SizedBox(height: 24),
-        const SkeletonBox(height: 16, width: 160),
         const SizedBox(height: 12),
-        for (var i = 0; i < 4; i++) ...[
-          const SkeletonBox(height: 12),
-          const SizedBox(height: 10),
-        ],
-        const SizedBox(height: 12),
+        const FieldCard(
+          padding: EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SkeletonBox(height: 10, width: 86, radius: 4),
+                    SizedBox(height: 12),
+                    SkeletonBox(height: 18, width: 64, radius: 9),
+                  ],
+                ),
+              ),
+              SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SkeletonBox(height: 10, width: 104, radius: 4),
+                    SizedBox(height: 12),
+                    SkeletonBox(height: 18, width: 82, radius: 9),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 22),
+        const FieldCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SkeletonBox(height: 16, width: 150, radius: 6),
+              SizedBox(height: 16),
+              SkeletonBox(height: 11),
+              SizedBox(height: 10),
+              SkeletonBox(height: 11),
+              SizedBox(height: 10),
+              SkeletonBox(height: 11, width: 190),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
         Text(
           'AI sedang membaca hasil diagnosis dan menyusun langkah yang sesuai.',
           textAlign: TextAlign.center,

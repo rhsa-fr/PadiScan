@@ -83,7 +83,7 @@ class _AnimatedShutterButtonState extends State<AnimatedShutterButton>
                     color: AppTheme.primaryContainer,
                     boxShadow: [
                       BoxShadow(
-                        color: Color(0x66000000),
+                        color: Colors.black45,
                         blurRadius: 12,
                         offset: Offset(0, 4),
                       ),

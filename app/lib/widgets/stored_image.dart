@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/image_store.dart';
+import '../theme/app_theme.dart';
 
 /// Menampilkan citra hasil pemindaian yang tersimpan sebagai berkas (native)
 /// atau data URL base64 (web).
@@ -16,8 +17,8 @@ class StoredImage extends StatelessWidget {
     required this.reference,
     this.fit = BoxFit.cover,
     this.cacheWidth,
-    this.backgroundColor = const Color(0xFF0F172A),
-    this.placeholderIcon = Icons.broken_image_outlined,
+    this.backgroundColor = AppTheme.night,
+    this.placeholderIcon = Icons.broken_image_rounded,
     this.placeholderColor = Colors.white38,
   });
 

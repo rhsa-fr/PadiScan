@@ -5,19 +5,15 @@ import 'package:flutter/material.dart';
 import '../models/recommendation.dart';
 import '../theme/app_theme.dart';
 
+/// Tangga keparahan 0-4 sebagai interpolasi dua token, tanpa heksa baru.
+///
+/// Tingkat 0 memakai hijau pinus; tingkat 1-4 bergerak dari ochre ke clay di
+/// sepanjang garis yang sama sehingga kenaikan tingkat terbaca sebagai warna,
+/// bukan hanya sebagai label.
 Color severityColor(int score) {
-  switch (score) {
-    case 0:
-      return AppTheme.primaryContainer;
-    case 1:
-      return const Color(0xFF7A6110);
-    case 2:
-      return const Color(0xFF96550F);
-    case 3:
-      return const Color(0xFFB04A1E);
-    default:
-      return AppTheme.clay;
-  }
+  if (score <= 0) return AppTheme.primaryContainer;
+  final t = ((score - 1) / 3).clamp(0.0, 1.0);
+  return Color.lerp(AppTheme.ochre, AppTheme.clay, t)!;
 }
 
 Color riskColor(RiskLevel risk) => switch (risk) {
@@ -25,6 +21,44 @@ Color riskColor(RiskLevel risk) => switch (risk) {
       RiskLevel.sedang => AppTheme.ochre,
       RiskLevel.tinggi => AppTheme.clay,
     };
+
+/// Kotak ikon 44x44 bersudut 16 dengan isian tipis dari warna aksennya.
+///
+/// Menjadi satu-satunya cara ikon pendamping judul digambar, supaya berat
+/// visual antar baris tetap sama.
+class IconBadge extends StatelessWidget {
+  const IconBadge({
+    super.key,
+    required this.icon,
+    this.color,
+    this.background,
+    this.size = 44,
+    this.iconSize = 22,
+    this.radius = 16,
+  });
+
+  final IconData icon;
+  final Color? color;
+  final Color? background;
+  final double size;
+  final double iconSize;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = color ?? AppTheme.primary;
+
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: background ?? foreground.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(radius),
+      ),
+      child: Icon(icon, size: iconSize, color: foreground),
+    );
+  }
+}
 
 class Hairline extends StatelessWidget {
   const Hairline({super.key, this.indent = 0});
@@ -63,8 +97,12 @@ class SectionTitle extends StatelessWidget {
             children: [
               Text(title, style: AppTheme.h2),
               if (meta != null) ...[
-                const SizedBox(height: 3),
-                Text(meta!, style: AppTheme.caption),
+                const SizedBox(height: 4),
+                Text(
+                  meta!,
+                  style: AppTheme.caption
+                      .copyWith(color: AppTheme.onSurfaceVariant),
+                ),
               ],
             ],
           ),
@@ -94,14 +132,11 @@ class Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: dense ? 8 : 10,
-        vertical: dense ? 4 : 5,
-      ),
+      height: dense ? 22 : 24,
+      padding: EdgeInsets.symmetric(horizontal: dense ? 8 : 10),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: foreground.withValues(alpha: 0.22)),
+        borderRadius: BorderRadius.circular(AppTheme.radiusPill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -114,9 +149,9 @@ class Pill extends StatelessWidget {
             label,
             style: TextStyle(
               fontFamily: AppTheme.fontFamily,
-              fontSize: dense ? 10 : 11,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.1,
+              fontSize: dense ? 10.5 : 11.5,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0,
               color: foreground,
             ),
           ),
@@ -130,7 +165,7 @@ class FieldCard extends StatelessWidget {
   const FieldCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(16),
+    this.padding = const EdgeInsets.all(18),
     this.color,
   });
 
@@ -145,17 +180,112 @@ class FieldCard extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: color ?? AppTheme.card,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppTheme.line),
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.night.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+        boxShadow: const [AppTheme.shadowCard],
       ),
       child: child,
+    );
+  }
+}
+
+/// Baris menu: satu ikon berwarna, judul, keterangan, dan chevron.
+///
+/// Dipakai untuk daftar yang bisa ditekan. Tingginya tidak pernah di bawah 68
+/// supaya tetap nyaman disentuh di lapangan.
+class MenuTile extends StatelessWidget {
+  const MenuTile({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.onTap,
+    this.accent,
+    this.trailing,
+    this.showChevron = true,
+    this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final VoidCallback? onTap;
+  final Color? accent;
+  final Widget? trailing;
+  final bool showChevron;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final content = Padding(
+      padding: padding,
+      child: Row(
+        children: [
+          IconBadge(icon: icon, color: accent),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.bodyStrong,
+                ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.caption
+                        .copyWith(color: AppTheme.onSurfaceVariant),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (trailing != null) ...[
+            const SizedBox(width: 8),
+            trailing!,
+          ] else if (showChevron) ...[
+            const SizedBox(width: 8),
+            Container(
+              width: 28,
+              height: 28,
+              decoration: const BoxDecoration(
+                color: AppTheme.surfaceContainer,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: AppTheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppTheme.card,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        boxShadow: const [AppTheme.shadowCard],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 68),
+            child: content,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -181,7 +311,7 @@ class InfoRow extends StatelessWidget {
       child: Row(
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 15, color: AppTheme.secondary),
+            Icon(icon, size: 16, color: AppTheme.onSurfaceVariant),
             const SizedBox(width: 8),
           ],
           Expanded(child: Text(label, style: AppTheme.caption)),
@@ -223,24 +353,32 @@ class NoteStrip extends StatelessWidget {
     };
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Icon(icon ?? Icons.info_outline_rounded, size: 18, color: fg),
-          const SizedBox(width: 9),
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: fg.withValues(alpha: 0.12),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon ?? Icons.info_rounded, size: 18, color: fg),
+          ),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               text,
               style: TextStyle(
                 fontFamily: AppTheme.fontFamily,
-                fontSize: 11.5,
-                height: 1.45,
-                fontWeight: FontWeight.w600,
+                fontSize: 12.5,
+                height: 1.35,
+                fontWeight: FontWeight.w500,
                 color: fg,
               ),
             ),
@@ -261,7 +399,7 @@ class SeverityMeter extends StatelessWidget {
     super.key,
     required this.lesionRatio,
     this.score = 0,
-    this.height = 9,
+    this.height = 10,
     this.animate = true,
     this.showLabel = true,
   });
@@ -284,7 +422,7 @@ class SeverityMeter extends StatelessWidget {
         child: LinearProgressIndicator(
           value: factor,
           minHeight: height,
-          backgroundColor: AppTheme.line,
+          backgroundColor: AppTheme.surfaceContainerHigh,
           color: color,
         ),
       );
@@ -303,10 +441,24 @@ class SeverityMeter extends StatelessWidget {
         else
           bar(value),
         if (showLabel) ...[
-          const SizedBox(height: 8),
-          Text(
-            'Luas lesi ${(value * 100).toStringAsFixed(2)}% daun',
-            style: AppTheme.caption.copyWith(fontSize: 10.5),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Text(
+                'Luas lesi',
+                style: AppTheme.caption
+                    .copyWith(color: AppTheme.onSurfaceVariant),
+              ),
+              const Spacer(),
+              Text(
+                '${(value * 100).toStringAsFixed(2)}% daun',
+                style: AppTheme.caption.copyWith(
+                  color: AppTheme.onSurface,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
           ),
         ],
       ],
@@ -335,7 +487,7 @@ class StatBlock extends StatelessWidget {
           value,
           style: AppTheme.numeric.copyWith(fontSize: 26, color: color),
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: 4),
         Text(label, style: AppTheme.caption),
       ],
     );
@@ -457,7 +609,7 @@ class EmptyPanel extends StatelessWidget {
     super.key,
     required this.title,
     required this.message,
-    this.icon = Icons.eco_outlined,
+    this.icon = Icons.eco_rounded,
     this.action,
   });
 
@@ -470,22 +622,22 @@ class EmptyPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(24, 40, 24, 36),
+      padding: const EdgeInsets.fromLTRB(24, 34, 24, 32),
       decoration: BoxDecoration(
         color: AppTheme.card,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppTheme.line),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+        boxShadow: const [AppTheme.shadowCard],
       ),
       child: Column(
         children: [
           Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
+            width: 56,
+            height: 56,
+            decoration: const BoxDecoration(
               color: AppTheme.primaryFixed,
-              borderRadius: BorderRadius.circular(20),
+              shape: BoxShape.circle,
             ),
-            child: Icon(icon, size: 30, color: AppTheme.primary),
+            child: Icon(icon, size: 26, color: AppTheme.primary),
           ),
           const SizedBox(height: 16),
           Text(
@@ -497,7 +649,7 @@ class EmptyPanel extends StatelessWidget {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: AppTheme.body.copyWith(fontSize: 12.5),
+            style: AppTheme.body.copyWith(color: AppTheme.onSurfaceVariant),
           ),
           if (action != null) ...[
             const SizedBox(height: 20),

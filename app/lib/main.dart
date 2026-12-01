@@ -87,7 +87,7 @@ class _WebPhoneFrame extends StatelessWidget {
           return child;
         }
         return ColoredBox(
-          color: const Color(0xFF0A140F),
+          color: AppTheme.night,
           child: Center(
             child: Padding(
               padding: const EdgeInsets.all(18),
@@ -97,10 +97,10 @@ class _WebPhoneFrame extends StatelessWidget {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(26),
-                    border: Border.all(color: const Color(0x1AFFFFFF)),
+                    border: Border.all(color: Colors.white10),
                     boxShadow: const [
                       BoxShadow(
-                        color: Color(0x66000000),
+                        color: Colors.black45,
                         blurRadius: 40,
                         offset: Offset(0, 18),
                       ),

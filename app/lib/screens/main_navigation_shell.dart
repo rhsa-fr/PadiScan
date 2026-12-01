@@ -59,6 +59,8 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
   }
 }
 
+/// Kapsul nav mengambang: lepas dari tepi bawah supaya konten terasa sebagai
+/// kertas yang menopangnya, bukan bar yang menempel di layar.
 class _PadiBottomBar extends StatelessWidget {
   const _PadiBottomBar({
     required this.currentIndex,
@@ -70,41 +72,48 @@ class _PadiBottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppTheme.card,
-        border: Border(top: BorderSide(color: AppTheme.line)),
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.fromLTRB(
+        AppTheme.space16,
+        0,
+        AppTheme.space16,
+        AppTheme.space12,
       ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
-          child: Row(
-            children: [
-              Expanded(
-                child: _BarItem(
-                  icon: Icons.history_rounded,
-                  label: 'Riwayat',
-                  selected: currentIndex == 1,
-                  onTap: () => onSelect(1),
-                ),
+      child: Container(
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          color: AppTheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(AppTheme.radiusPill),
+          boxShadow: const [AppTheme.shadowNav],
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: _BarItem(
+                icon: Icons.center_focus_strong_rounded,
+                label: 'Pindai',
+                selected: currentIndex == 0,
+                onTap: () => onSelect(0),
               ),
-              Expanded(
-                child: _ScanTab(
-                  selected: currentIndex == 0,
-                  onTap: () => onSelect(0),
-                ),
+            ),
+            Expanded(
+              child: _BarItem(
+                icon: Icons.history_rounded,
+                label: 'Riwayat',
+                selected: currentIndex == 1,
+                onTap: () => onSelect(1),
               ),
-              Expanded(
-                child: _BarItem(
-                  icon: Icons.menu_book_rounded,
-                  label: 'Edukasi',
-                  selected: currentIndex == 2,
-                  onTap: () => onSelect(2),
-                ),
+            ),
+            Expanded(
+              child: _BarItem(
+                icon: Icons.menu_book_rounded,
+                label: 'Edukasi',
+                selected: currentIndex == 2,
+                onTap: () => onSelect(2),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -126,87 +135,52 @@ class _BarItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? AppTheme.primary : AppTheme.secondary;
+    final foreground = selected ? Colors.white : AppTheme.onSurfaceVariant;
 
     return Semantics(
       button: true,
       selected: selected,
       label: label,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 23, color: color),
-              const SizedBox(height: 3),
-              Text(
-                label,
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 10.5,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                  color: color,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ScanTab extends StatelessWidget {
-  const _ScanTab({required this.selected, required this.onTap});
-
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: 'Pindai daun',
+      onTap: onTap,
       excludeSemantics: true,
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                color: selected ? AppTheme.primary : AppTheme.primaryContainer,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: selected ? AppTheme.lime : Colors.transparent,
-                  width: 2,
-                ),
-              ),
-              child: const Icon(
-                Icons.center_focus_strong_rounded,
-                size: 22,
-                color: Colors.white,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          height: 52,
+          decoration: BoxDecoration(
+            color: selected ? AppTheme.primary : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppTheme.radiusPill),
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onTap,
+              customBorder: const StadiumBorder(),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 24, color: foreground),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 12.5,
+                        fontWeight:
+                            selected ? FontWeight.w700 : FontWeight.w600,
+                        color: foreground,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 2),
-            Text(
-              'Pindai',
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 10.5,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: selected ? AppTheme.primary : AppTheme.secondary,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

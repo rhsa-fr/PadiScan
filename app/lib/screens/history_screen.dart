@@ -148,7 +148,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               onRefresh: _loadHistory,
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 104),
                 children: [
                   _Summary(
                     total: _history.length,
@@ -177,7 +177,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     EmptyPanel(
                       icon: _history.isEmpty
                           ? Icons.qr_code_scanner_rounded
-                          : Icons.filter_alt_off_outlined,
+                          : Icons.filter_alt_off_rounded,
                       title: _history.isEmpty
                           ? 'Belum ada pemindaian'
                           : 'Tidak ada data di filter ini',
@@ -190,34 +190,30 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       action: _history.isEmpty
                           ? FilledButton.icon(
                               onPressed: widget.onNavigateToScanner,
-                              icon: const Icon(Icons.camera_alt_outlined,
+                              icon: const Icon(Icons.camera_alt_rounded,
                                   size: 18),
                               label: const Text('Buka pemindai'),
                             )
                           : null,
                     )
                   else
-                    FieldCard(
-                      padding: EdgeInsets.zero,
-                      child: Column(
-                        children: [
-                          for (final (i, item) in _filtered.indexed) ...[
-                            _HistoryRow(
-                              result: item,
-                              onDeleted: () =>
-                                  HistoryService.deleteResult(item.id),
-                            ),
-                            if (i < _filtered.length - 1)
-                              const Hairline(indent: 16),
-                          ],
+                    Column(
+                      children: [
+                        for (final (i, item) in _filtered.indexed) ...[
+                          if (i > 0) const SizedBox(height: AppTheme.space12),
+                          _HistoryRow(
+                            result: item,
+                            onDeleted: () =>
+                                HistoryService.deleteResult(item.id),
+                          ),
                         ],
-                      ),
+                      ],
                     ),
                   const SizedBox(height: 18),
                   Text(
                     'Data disimpan lokal di perangkat. Menghapus riwayat tidak '
                     'menghapus hasil yang sudah disalin atau dibagikan.',
-                    style: AppTheme.caption.copyWith(fontSize: 10.5),
+                    style: AppTheme.caption,
                   ),
                 ],
               ),
@@ -243,77 +239,76 @@ class _Summary extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 7,
-              height: 7,
+              width: 8,
+              height: 8,
               decoration: BoxDecoration(color: color, shape: BoxShape.circle),
             ),
-            const SizedBox(width: 5),
-            Text(label, style: AppTheme.caption.copyWith(fontSize: 10.5)),
+            const SizedBox(width: 6),
+            Text(label, style: AppTheme.caption),
           ],
         );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(child: StatBlock(value: '$total', label: 'Total sampel')),
-            Container(width: 1, height: 38, color: AppTheme.line),
-            const SizedBox(width: 16),
-            Expanded(
-              child: StatBlock(
-                value: '$infected',
-                label: 'Perlu tindakan',
-                color: infected > 0 ? AppTheme.ochre : AppTheme.onSurface,
+    return FieldCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: StatBlock(value: '$total', label: 'Total sampel')),
+              Expanded(
+                child: StatBlock(
+                  value: '$infected',
+                  label: 'Perlu tindakan',
+                  color: infected > 0 ? AppTheme.ochre : AppTheme.onSurface,
+                ),
               ),
-            ),
-            Container(width: 1, height: 38, color: AppTheme.line),
-            const SizedBox(width: 16),
-            Expanded(
-              child: StatBlock(
-                value: '$healthy',
-                label: 'Sehat',
-                color: healthy > 0 ? AppTheme.primary : AppTheme.onSurface,
+              Expanded(
+                child: StatBlock(
+                  value: '$healthy',
+                  label: 'Sehat',
+                  color: healthy > 0 ? AppTheme.primary : AppTheme.onSurface,
+                ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: SizedBox(
-            height: 8,
-            child: total == 0
-                ? const ColoredBox(color: AppTheme.line)
-                : Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (healthy > 0)
-                        Expanded(
-                          flex: healthy,
-                          child: const ColoredBox(
-                            color: AppTheme.primaryContainer,
-                          ),
-                        ),
-                      if (infected > 0)
-                        Expanded(
-                          flex: infected,
-                          child: const ColoredBox(color: AppTheme.ochre),
-                        ),
-                    ],
-                  ),
+            ],
           ),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 14,
-          runSpacing: 6,
-          children: [
-            legend(AppTheme.primaryContainer, 'Sehat $healthy'),
-            legend(AppTheme.ochre, 'Bergejala $infected'),
-          ],
-        ),
-      ],
+          const SizedBox(height: AppTheme.space16),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppTheme.radiusPill),
+            child: SizedBox(
+              height: 10,
+              child: total == 0
+                  ? const ColoredBox(color: AppTheme.surfaceContainerHigh)
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (healthy > 0)
+                          Expanded(
+                            flex: healthy,
+                            child: const ColoredBox(
+                              color: AppTheme.primaryContainer,
+                            ),
+                          ),
+                        if (infected > 0)
+                          Expanded(
+                            flex: infected,
+                            child: const ColoredBox(color: AppTheme.ochre),
+                          ),
+                      ],
+                    ),
+            ),
+          ),
+          const SizedBox(height: AppTheme.space12),
+          Wrap(
+            spacing: 14,
+            runSpacing: 6,
+            children: [
+              legend(AppTheme.primaryContainer, 'Sehat $healthy'),
+              legend(AppTheme.ochre, 'Bergejala $infected'),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -333,6 +328,10 @@ class _FilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final foreground = selected ? AppTheme.primary : AppTheme.onSurface;
+    final countColor =
+        selected ? AppTheme.primaryContainer : AppTheme.secondary;
+
     return Semantics(
       button: true,
       selected: selected,
@@ -342,13 +341,12 @@ class _FilterChip extends StatelessWidget {
           onTap: onTap,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
-              color: selected ? AppTheme.primary : AppTheme.card,
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(
-                color: selected ? AppTheme.primary : AppTheme.line,
-              ),
+              color: selected
+                  ? AppTheme.primaryFixed
+                  : AppTheme.surfaceContainer,
+              borderRadius: BorderRadius.circular(AppTheme.radiusPill),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -357,9 +355,9 @@ class _FilterChip extends StatelessWidget {
                   label,
                   style: TextStyle(
                     fontFamily: AppTheme.fontFamily,
-                    fontSize: 12,
-                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                    color: selected ? Colors.white : AppTheme.onSurface,
+                    fontSize: 12.5,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                    color: foreground,
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -367,11 +365,9 @@ class _FilterChip extends StatelessWidget {
                   '$count',
                   style: TextStyle(
                     fontFamily: AppTheme.fontFamily,
-                    fontSize: 11,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w700,
-                    color: selected
-                        ? Colors.white.withValues(alpha: 0.7)
-                        : AppTheme.secondary,
+                    color: countColor,
                   ),
                 ),
               ],
@@ -397,10 +393,13 @@ class _HistoryRow extends StatelessWidget {
       key: Key(result.id),
       direction: DismissDirection.endToStart,
       background: Container(
-        color: AppTheme.clay,
+        decoration: BoxDecoration(
+          color: AppTheme.clay,
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        ),
         alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 18),
-        child: const Icon(Icons.delete_outline_rounded, color: Colors.white),
+        padding: const EdgeInsets.only(right: AppTheme.space20),
+        child: const Icon(Icons.delete_outline_rounded, color: AppTheme.card),
       ),
       confirmDismiss: (_) async {
         final confirmed = await showDialog<bool>(
@@ -431,102 +430,131 @@ class _HistoryRow extends StatelessWidget {
         // saat item masih berada di pohon widget.
         await onDeleted();
       },
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => DiagnosisScreen(result: result),
-              ),
-            );
-          },
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(11),
-                  child: Container(
-                    width: 62,
-                    height: 62,
-                    color: AppTheme.night,
-                    child: StoredImage(
-                      reference: result.imagePath,
-                      fit: BoxFit.cover,
-                      cacheWidth: 150,
-                    ),
-                  ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppTheme.card,
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          boxShadow: const [AppTheme.shadowCard],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => DiagnosisScreen(result: result),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        result.predictedClass,
-                        style: AppTheme.bodyStrong.copyWith(fontSize: 13.5),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+              );
+            },
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 68),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                      child: Container(
+                        width: 62,
+                        height: 62,
+                        color: AppTheme.night,
+                        child: StoredImage(
+                          reference: result.imagePath,
+                          fit: BoxFit.cover,
+                          cacheWidth: 150,
+                        ),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        DateFormat('d MMM yyyy • HH:mm')
-                            .format(result.timestamp),
-                        style: AppTheme.caption,
-                      ),
-                      const SizedBox(height: 7),
-                      Row(
+                    ),
+                    const SizedBox(width: AppTheme.space12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          SizedBox(
-                            width: 54,
-                            child: SeverityMeter(
-                              lesionRatio: result.lesionRatio,
-                              score: result.severityScore,
-                              height: 4,
-                              animate: false,
-                              showLabel: false,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
                           Text(
-                            result.severityScore == 0 ? 'Sehat' : 'Bergejala',
-                            style: AppTheme.label.copyWith(
-                              color: color,
-                              letterSpacing: 0.2,
-                            ),
+                            result.predictedClass,
+                            style: AppTheme.bodyStrong,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            DateFormat('d MMM yyyy • HH:mm')
+                                .format(result.timestamp),
+                            style: AppTheme.caption,
+                          ),
+                          const SizedBox(height: AppTheme.space8),
+                          Row(
+                            children: [
+                              SizedBox(
+                                width: 54,
+                                child: SeverityMeter(
+                                  lesionRatio: result.lesionRatio,
+                                  score: result.severityScore,
+                                  height: 4,
+                                  animate: false,
+                                  showLabel: false,
+                                ),
+                              ),
+                              const SizedBox(width: AppTheme.space8),
+                              Text(
+                                result.severityScore == 0
+                                    ? 'Sehat'
+                                    : 'Bergejala',
+                                style: AppTheme.label.copyWith(
+                                  color: color,
+                                  letterSpacing: 0.2,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ],
-                  ),
-                ),
-                if (!result.isHealthy)
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    tooltip: 'Buka rencana penanganan',
-                    icon: const Icon(
-                      Icons.auto_awesome,
-                      size: 18,
-                      color: AppTheme.primary,
                     ),
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              RecommendationScreen(result: result),
+                    if (!result.isHealthy)
+                      IconButton(
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 44,
+                          minHeight: 44,
+                          maxWidth: 44,
+                          maxHeight: 44,
                         ),
-                      );
-                    },
-                  )
-                else
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    color: AppTheme.secondary,
-                  ),
-              ],
+                        tooltip: 'Buka rencana penanganan',
+                        icon: const Icon(
+                          Icons.auto_awesome_rounded,
+                          size: 20,
+                          color: AppTheme.primary,
+                        ),
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  RecommendationScreen(result: result),
+                            ),
+                          );
+                        },
+                      )
+                    else
+                      Container(
+                        width: 28,
+                        height: 28,
+                        decoration: const BoxDecoration(
+                          color: AppTheme.surfaceContainer,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.chevron_right_rounded,
+                          size: 18,
+                          color: AppTheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),

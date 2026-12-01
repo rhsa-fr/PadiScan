@@ -16,7 +16,7 @@ import '../theme/app_theme.dart';
 import '../widgets/animated_scanner_reticle.dart';
 import '../widgets/animated_shutter_button.dart';
 import '../widgets/padiscan_logo.dart';
-import '../widgets/ui_kit.dart' show NoteStrip, NoteTone;
+import '../widgets/ui_kit.dart';
 import 'diagnosis_screen.dart';
 
 class ScannerScreen extends StatefulWidget {
@@ -357,20 +357,18 @@ class _ScannerScreenState extends State<ScannerScreen>
                 height: 4,
                 decoration: BoxDecoration(
                   color: AppTheme.line,
-                  borderRadius: BorderRadius.circular(2),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusPill),
                 ),
               ),
             ),
             const SizedBox(height: 20),
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                color: AppTheme.claySoft,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: const Icon(Icons.eco_outlined,
-                  color: AppTheme.clay, size: 26),
+            const IconBadge(
+              icon: Icons.eco_rounded,
+              color: AppTheme.clay,
+              background: AppTheme.claySoft,
+              size: 52,
+              iconSize: 26,
+              radius: AppTheme.radiusMd,
             ),
             const SizedBox(height: 14),
             Text('Objek belum terbaca sebagai daun',
@@ -385,17 +383,19 @@ class _ScannerScreenState extends State<ScannerScreen>
             const SizedBox(height: 18),
             SizedBox(
               width: double.infinity,
-              child: FilledButton(
+              child: FilledButton.icon(
                 onPressed: () => Navigator.pop(ctx, 'camera'),
-                child: const Text('Ambil ulang'),
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('Ambil ulang'),
               ),
             ),
             const SizedBox(height: 8),
             SizedBox(
               width: double.infinity,
-              child: OutlinedButton(
+              child: OutlinedButton.icon(
                 onPressed: () => Navigator.pop(ctx, 'gallery'),
-                child: const Text('Pilih foto dari galeri'),
+                icon: const Icon(Icons.photo_library_rounded, size: 18),
+                label: const Text('Pilih foto dari galeri'),
               ),
             ),
           ],
@@ -458,10 +458,15 @@ class _ScannerScreenState extends State<ScannerScreen>
         );
         return Center(
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            padding: const EdgeInsets.fromLTRB(
+              AppTheme.space16,
+              AppTheme.space16,
+              AppTheme.space16,
+              20,
+            ),
             decoration: BoxDecoration(
               color: AppTheme.night.withValues(alpha: 0.62),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppTheme.radiusLg),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -470,19 +475,23 @@ class _ScannerScreenState extends State<ScannerScreen>
                 const SizedBox(height: 16),
                 const Text(
                   'Isi bingkai dengan satu helai daun',
+                  textAlign: TextAlign.center,
                   style: TextStyle(
                     fontFamily: AppTheme.fontFamily,
-                    fontSize: 12.5,
+                    fontSize: 15,
+                    height: 1.35,
                     fontWeight: FontWeight.w600,
                     color: Colors.white,
                   ),
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: 4),
                 Text(
                   'Jarak 15–20 cm · hindari bayangan tangan',
+                  textAlign: TextAlign.center,
                   style: TextStyle(
                     fontFamily: AppTheme.fontFamily,
-                    fontSize: 10.5,
+                    fontSize: 12.5,
+                    height: 1.4,
                     fontWeight: FontWeight.w500,
                     color: Colors.white.withValues(alpha: 0.72),
                   ),
@@ -502,17 +511,13 @@ class _ScannerScreenState extends State<ScannerScreen>
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.06),
-                borderRadius: BorderRadius.circular(22),
-                border:
-                    Border.all(color: Colors.white.withValues(alpha: 0.08)),
-              ),
-              child: const Icon(Icons.no_photography_outlined,
-                  size: 32, color: Colors.white54),
+            IconBadge(
+              icon: Icons.no_photography_rounded,
+              color: Colors.white.withValues(alpha: 0.72),
+              background: Colors.white.withValues(alpha: 0.06),
+              size: 72,
+              iconSize: 32,
+              radius: AppTheme.radiusLg,
             ),
             const SizedBox(height: 18),
             const Text(
@@ -535,7 +540,7 @@ class _ScannerScreenState extends State<ScannerScreen>
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: AppTheme.fontFamily,
-                  fontSize: 12,
+                  fontSize: 12.5,
                   height: 1.55,
                   color: Colors.white.withValues(alpha: 0.6),
                 ),
@@ -544,18 +549,50 @@ class _ScannerScreenState extends State<ScannerScreen>
               const SizedBox(height: 16),
               NoteStrip(
                 tone: NoteTone.warning,
-                icon: Icons.no_photography_outlined,
+                icon: Icons.no_photography_rounded,
                 text: _cameraError!,
               ),
             ],
-            const SizedBox(height: 20),
-            FilledButton.icon(
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Dua aksi cadangan saat kamera belum aktif: galeri dulu sebagai jalan
+  /// keluar, lalu menyalakan kamera sebagai aksi utama.
+  Widget _buildFallbackAction() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                minimumSize: const Size(48, 52),
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.22)),
+              ),
+              onPressed: _pickFromGallery,
+              icon: const Icon(Icons.photo_library_rounded, size: 18),
+              label: const Text('Pilih foto dari galeri'),
+            ),
+          ),
+          const SizedBox(height: AppTheme.space8),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
               style: FilledButton.styleFrom(
-                disabledBackgroundColor: Colors.white.withValues(alpha: 0.10),
-                disabledForegroundColor: Colors.white54,
+                backgroundColor: AppTheme.primaryContainer,
+                disabledBackgroundColor:
+                    Colors.white.withValues(alpha: 0.10),
+                disabledForegroundColor:
+                    Colors.white.withValues(alpha: 0.54),
               ),
               onPressed: _isInitializingCamera ? null : _initCamera,
-              icon: const Icon(Icons.camera_alt_outlined, size: 18),
+              icon: const Icon(Icons.camera_alt_rounded, size: 18),
               label: Text(
                 _isInitializingCamera
                     ? 'Mengaktifkan…'
@@ -564,27 +601,8 @@ class _ScannerScreenState extends State<ScannerScreen>
                         : 'Aktifkan kamera',
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFallbackAction() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      child: SizedBox(
-        width: double.infinity,
-        child: OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: Colors.white,
-            minimumSize: const Size(48, 52),
-            side: BorderSide(color: Colors.white.withValues(alpha: 0.22)),
           ),
-          onPressed: _pickFromGallery,
-          icon: const Icon(Icons.photo_library_outlined, size: 18),
-          label: const Text('Pilih foto dari galeri'),
-        ),
+        ],
       ),
     );
   }
@@ -603,9 +621,7 @@ class _ScannerScreenState extends State<ScannerScreen>
                 padding: const EdgeInsets.all(7),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(12),
-                  border:
-                      Border.all(color: Colors.white.withValues(alpha: 0.10)),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                 ),
                 child: const PadiScanLogo(size: 26),
               ),
@@ -629,7 +645,7 @@ class _ScannerScreenState extends State<ScannerScreen>
                       'Pemindai daun padi',
                       style: TextStyle(
                         fontFamily: AppTheme.fontFamily,
-                        fontSize: 10,
+                        fontSize: 10.5,
                         fontWeight: FontWeight.w500,
                         color: Colors.white.withValues(alpha: 0.72),
                       ),
@@ -638,51 +654,33 @@ class _ScannerScreenState extends State<ScannerScreen>
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(999),
-                  border:
-                      Border.all(color: Colors.white.withValues(alpha: 0.10)),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: _isCameraInitialized
-                            ? AppTheme.lime
-                            : Colors.white.withValues(alpha: 0.4),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      _isCameraInitialized
-                          ? 'Kamera aktif'
-                          : _isInitializingCamera
-                              ? 'Menyalakan kamera…'
-                              : 'Kamera nonaktif',
-                      style: const TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
+              const SizedBox(width: AppTheme.space8),
+              Pill(
+                label: _isCameraInitialized
+                    ? 'Kamera aktif'
+                    : _isInitializingCamera
+                        ? 'Menyalakan kamera…'
+                        : 'Kamera nonaktif',
+                icon: _isCameraInitialized
+                    ? Icons.videocam_rounded
+                    : _isInitializingCamera
+                        ? Icons.autorenew_rounded
+                        : Icons.videocam_off_rounded,
+                foreground: Colors.white,
+                background: _isCameraInitialized
+                    ? AppTheme.primaryLight.withValues(alpha: 0.22)
+                    : Colors.white.withValues(alpha: 0.12),
               ),
             ],
           ),
           const SizedBox(height: 14),
           Row(
             children: [
-              const Icon(Icons.place_outlined, size: 13, color: AppTheme.lime),
+              const Icon(
+                Icons.place_rounded,
+                size: 13,
+                color: AppTheme.lime,
+              ),
               const SizedBox(width: 5),
               Text(
                 'Petak belum diatur',
@@ -705,18 +703,20 @@ class _ScannerScreenState extends State<ScannerScreen>
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.68),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+        color: AppTheme.night.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
       ),
       child: Column(
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: const [
-              _GuideItem(icon: Icons.eco_outlined, label: 'Satu daun'),
-              _GuideItem(icon: Icons.center_focus_strong, label: 'Fokus'),
-              _GuideItem(icon: Icons.wb_sunny_outlined, label: 'Cahaya cukup'),
+              _GuideItem(icon: Icons.eco_rounded, label: 'Satu daun'),
+              _GuideItem(
+                icon: Icons.center_focus_strong_rounded,
+                label: 'Fokus',
+              ),
+              _GuideItem(icon: Icons.wb_sunny_rounded, label: 'Cahaya cukup'),
             ],
           ),
           const SizedBox(height: 12),
@@ -724,7 +724,7 @@ class _ScannerScreenState extends State<ScannerScreen>
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
               _RoundAction(
-                icon: Icons.photo_library_outlined,
+                icon: Icons.photo_library_rounded,
                 tooltip: 'Ambil dari galeri',
                 onTap: _pickFromGallery,
               ),
@@ -733,7 +733,9 @@ class _ScannerScreenState extends State<ScannerScreen>
                 onTap: _capturePhoto,
               ),
               _RoundAction(
-                icon: _isFlashOn ? Icons.flash_on_rounded : Icons.flash_off,
+                icon: _isFlashOn
+                    ? Icons.flash_on_rounded
+                    : Icons.flash_off_rounded,
                 tooltip: 'Lampu kilat',
                 active: _isFlashOn,
                 onTap: _flashSupported ? _toggleFlash : null,
@@ -787,6 +789,8 @@ class _PreviewScrims extends StatelessWidget {
   }
 }
 
+/// Petunjuk singkat cara memindai, dibungkus badge ikon agar bahasanya sama
+/// dengan baris menu di tab lain.
 class _GuideItem extends StatelessWidget {
   const _GuideItem({required this.icon, required this.label});
 
@@ -798,7 +802,13 @@ class _GuideItem extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 15, color: AppTheme.lime),
+        IconBadge(
+          icon: icon,
+          color: AppTheme.lime,
+          size: 22,
+          iconSize: 13,
+          radius: 8,
+        ),
         const SizedBox(width: 5),
         Text(
           label,
@@ -835,9 +845,9 @@ class _RoundAction extends StatelessWidget {
         color: active
             ? AppTheme.lime.withValues(alpha: 0.18)
             : Colors.white.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           onTap: onTap,
           child: SizedBox(
             width: 52,
@@ -871,8 +881,7 @@ class _ProcessingOverlay extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(22, 24, 22, 22),
           decoration: BoxDecoration(
             color: AppTheme.nightSoft,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+            borderRadius: BorderRadius.circular(AppTheme.radiusLg),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -909,9 +918,9 @@ class _ProcessingOverlay extends StatelessWidget {
               const SizedBox(height: 14),
               ClipRRect(
                 borderRadius: BorderRadius.circular(3),
-                child: const LinearProgressIndicator(
+                child: LinearProgressIndicator(
                   minHeight: 4,
-                  backgroundColor: Color(0x33FFFFFF),
+                  backgroundColor: Colors.white.withValues(alpha: 0.2),
                   color: AppTheme.lime,
                 ),
               ),

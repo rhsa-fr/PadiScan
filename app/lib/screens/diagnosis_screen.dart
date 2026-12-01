@@ -141,19 +141,31 @@ class _DiagnosisScreenState extends State<DiagnosisScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('Laporan Pemindaian'),
+            Text('Laporan Pemindaian', style: AppTheme.h1),
             Text(
               '#${res.id.substring(0, res.id.length > 8 ? 8 : res.id.length)} • Petak belum diatur',
-              style: AppTheme.caption,
+              style:
+                  AppTheme.caption.copyWith(color: AppTheme.onSurfaceVariant),
               overflow: TextOverflow.ellipsis,
             ),
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: 'Salin ringkasan',
-            icon: const Icon(Icons.ios_share_outlined),
-            onPressed: _share,
+          Padding(
+            padding: const EdgeInsets.only(right: AppTheme.space12),
+            child: IconButton(
+              tooltip: 'Salin ringkasan',
+              onPressed: _share,
+              icon: const Icon(Icons.ios_share_rounded, size: 20),
+              style: IconButton.styleFrom(
+                backgroundColor: AppTheme.primaryFixed,
+                foregroundColor: AppTheme.primary,
+                shape: const CircleBorder(),
+                fixedSize: const Size(40, 40),
+                padding: EdgeInsets.zero,
+                tapTargetSize: MaterialTapTargetSize.padded,
+              ),
+            ),
           ),
         ],
       ),
@@ -162,53 +174,61 @@ class _DiagnosisScreenState extends State<DiagnosisScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(18),
-            child: Container(
-              height: 268,
-              color: AppTheme.night,
-              child: stageImage == null
-                  ? const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(20),
-                        child: NoteStrip(
-                          tone: NoteTone.danger,
-                          icon: Icons.image_not_supported_outlined,
-                          text:
-                              'Tahap ini tidak tersedia untuk pemindaian ini',
-                        ),
-                      ),
-                    )
-                  : Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        StoredImage(
-                          reference: stageImage,
-                          fit: BoxFit.contain,
-                        ),
-                        Positioned(
-                          left: 12,
-                          top: 12,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 9, vertical: 5),
-                            decoration: BoxDecoration(
-                              color: AppTheme.night.withValues(alpha: 0.72),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              '${_selectedStage + 1}/${_stages.length} · ${stage['title']}',
-                              style: const TextStyle(
-                                fontFamily: AppTheme.fontFamily,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                              ),
+          FieldCard(
+            padding: EdgeInsets.zero,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+              child: SizedBox(
+                height: 268,
+                width: double.infinity,
+                child: ColoredBox(
+                  color: AppTheme.night,
+                  child: stageImage == null
+                      ? const Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(AppTheme.space20),
+                            child: NoteStrip(
+                              tone: NoteTone.danger,
+                              icon: Icons.image_not_supported_rounded,
+                              text:
+                                  'Tahap ini tidak tersedia untuk pemindaian ini',
                             ),
                           ),
+                        )
+                      : Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            StoredImage(
+                              reference: stageImage,
+                              fit: BoxFit.contain,
+                            ),
+                            Positioned(
+                              left: AppTheme.space12,
+                              top: AppTheme.space12,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 5),
+                                decoration: BoxDecoration(
+                                  color:
+                                      AppTheme.night.withValues(alpha: 0.72),
+                                  borderRadius: BorderRadius.circular(
+                                      AppTheme.radiusPill),
+                                ),
+                                child: Text(
+                                  '${_selectedStage + 1}/${_stages.length} · ${stage['title']}',
+                                  style: AppTheme.label.copyWith(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.card,
+                                    letterSpacing: 0.2,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 10),
@@ -241,7 +261,7 @@ class _DiagnosisScreenState extends State<DiagnosisScreen> {
             const SizedBox(height: 14),
             const NoteStrip(
               tone: NoteTone.info,
-              icon: Icons.memory_outlined,
+              icon: Icons.memory_rounded,
               text:
                   'Mode web demo: browser tidak dapat menjalankan TFLite, jadi '
                   'kelas diperkirakan dari fitur CV. Akurasi model hanya berlaku '
@@ -271,7 +291,7 @@ class _DiagnosisScreenState extends State<DiagnosisScreen> {
             const SizedBox(height: 12),
             const NoteStrip(
               tone: NoteTone.warning,
-              icon: Icons.rule_outlined,
+              icon: Icons.rule_rounded,
               text:
                   'Model dan pengukuran lesi tidak sepakat. Ulangi pemindaian '
                   'dengan cahaya lebih rata.',
@@ -314,26 +334,31 @@ class _DiagnosisScreenState extends State<DiagnosisScreen> {
               children: [
                 Text(
                   res.isSimulated ? 'Perkiraan fitur CV' : 'Keyakinan model',
-                  style: AppTheme.caption,
+                  style: AppTheme.body.copyWith(
+                    color: AppTheme.onSurfaceVariant,
+                  ),
                 ),
                 const Spacer(),
                 Text(
                   '${(res.confidence * 100).toStringAsFixed(0)}%',
-                  style: AppTheme.bodyStrong.copyWith(color: confidenceColor),
+                  style: AppTheme.bodyStrong.copyWith(
+                    color: confidenceColor,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppTheme.space8),
             ClipRRect(
-              borderRadius: BorderRadius.circular(3),
+              borderRadius: BorderRadius.circular(AppTheme.radiusPill),
               child: TweenAnimationBuilder<double>(
                 tween: Tween(begin: 0, end: res.confidence),
                 duration: const Duration(milliseconds: 800),
                 curve: Curves.easeOutCubic,
                 builder: (context, value, _) => LinearProgressIndicator(
                   value: value,
-                  minHeight: 5,
-                  backgroundColor: AppTheme.line,
+                  minHeight: 8,
+                  backgroundColor: AppTheme.surfaceContainerHigh,
                   color: confidenceColor,
                 ),
               ),
@@ -395,7 +420,7 @@ class _DiagnosisScreenState extends State<DiagnosisScreen> {
                   value: res.isLeaf ? 'Terverifikasi' : 'Tidak yakin',
                   valueColor:
                       res.isLeaf ? AppTheme.primary : AppTheme.clay,
-                  icon: Icons.eco_outlined,
+                  icon: Icons.eco_rounded,
                 ),
               ],
             ),
@@ -416,7 +441,7 @@ class _DiagnosisScreenState extends State<DiagnosisScreen> {
               );
             },
             icon: Icon(
-              cvMismatch ? Icons.refresh_rounded : Icons.auto_awesome,
+              cvMismatch ? Icons.refresh_rounded : Icons.auto_awesome_rounded,
               size: 18,
             ),
             label: Text(
@@ -435,7 +460,7 @@ class _DiagnosisScreenState extends State<DiagnosisScreen> {
                   : 'AI menyusun langkah dari foto, tingkat keparahan, dan luas lesi. '
                       'Butuh koneksi internet.',
               textAlign: TextAlign.center,
-              style: AppTheme.caption.copyWith(fontSize: 10.5),
+              style: AppTheme.caption,
             ),
           ],
           const SizedBox(height: 14),
@@ -463,56 +488,57 @@ class _StageTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.line),
-      ),
-      child: Row(
-        children: List.generate(_DiagnosisScreenState._stages.length, (index) {
-          final available = enabled[index];
-          final active = index == selected && available;
-          return Expanded(
+    return Row(
+      children: [
+        for (var index = 0;
+            index < _DiagnosisScreenState._stages.length;
+            index++) ...[
+          if (index > 0) const SizedBox(width: AppTheme.space8),
+          Expanded(
             child: Semantics(
               button: true,
-              selected: active,
+              selected: index == selected && enabled[index],
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 44),
                 child: GestureDetector(
-                  onTap: available ? () => onSelected(index) : null,
+                  onTap: enabled[index] ? () => onSelected(index) : null,
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 160),
-                    padding: const EdgeInsets.symmetric(vertical: 9),
+                    alignment: Alignment.center,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: AppTheme.space8),
                     decoration: BoxDecoration(
-                      color: active ? AppTheme.card : Colors.transparent,
-                      borderRadius: BorderRadius.circular(9),
-                      border: Border.all(
-                        color: active ? AppTheme.line : Colors.transparent,
-                      ),
+                      color: index == selected && enabled[index]
+                          ? AppTheme.primaryFixed
+                          : AppTheme.surfaceContainer,
+                      borderRadius:
+                          BorderRadius.circular(AppTheme.radiusPill),
                     ),
                     child: Text(
                       _DiagnosisScreenState._stages[index]['short']!,
                       textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontFamily: AppTheme.fontFamily,
-                        fontSize: 11.5,
-                        fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                        color: available
-                            ? (active
-                                ? AppTheme.onSurface
-                                : AppTheme.secondary)
-                            : AppTheme.secondary.withValues(alpha: 0.45),
+                        fontSize: 12.5,
+                        fontWeight: index == selected
+                            ? FontWeight.w700
+                            : FontWeight.w600,
+                        color: !enabled[index]
+                            ? AppTheme.onSurfaceVariant.withValues(alpha: 0.45)
+                            : index == selected
+                                ? AppTheme.primary
+                                : AppTheme.onSurfaceVariant,
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-          );
-        }),
-      ),
+          ),
+        ],
+      ],
     );
   }
 }

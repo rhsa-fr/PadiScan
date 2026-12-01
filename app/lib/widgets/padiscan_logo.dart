@@ -35,7 +35,7 @@ class _PadiScanLogoPainter extends CustomPainter {
     final h = size.height;
 
     final leafPaint = Paint()
-      ..color = const Color(0xFF1B8A57)
+      ..color = AppTheme.primaryLight
       ..style = PaintingStyle.fill;
 
     final leafPath = Path()
@@ -57,12 +57,12 @@ class _PadiScanLogoPainter extends CustomPainter {
     canvas.drawPath(veinPath, veinPaint);
 
     final nodePaint = Paint()
-      ..color = const Color(0xFFE3A63F)
+      ..color = AppTheme.lime
       ..style = PaintingStyle.fill;
     canvas.drawCircle(Offset(w * 0.85, h * 0.12), w * 0.085, nodePaint);
 
     final ringPaint = Paint()
-      ..color = const Color(0xFFE3A63F).withValues(alpha: 0.45)
+      ..color = AppTheme.lime.withValues(alpha: 0.45)
       ..strokeWidth = max(1.0, w * 0.025)
       ..style = PaintingStyle.stroke;
     canvas.drawCircle(Offset(w * 0.85, h * 0.12), w * 0.15, ringPaint);
