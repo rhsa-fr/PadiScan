@@ -34,7 +34,7 @@ class AppTheme {
   // --- Token tambahan ---
   static const Color ink = onSurface;
   static const Color inkSoft = onSurfaceVariant;
-  static const Color card = surfaceContainerLow;
+  static const Color card = Color(0xFFFFFFFF);
   static const Color line = Color(0xFFDCE5D6);
   static const Color ochre = warning;
   static const Color ochreSoft = warningContainer;

@@ -147,6 +147,13 @@ class FieldCard extends StatelessWidget {
         color: color ?? AppTheme.card,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: AppTheme.line),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.night.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: child,
     );
@@ -244,83 +251,62 @@ class NoteStrip extends StatelessWidget {
   }
 }
 
+/// Batang kontinu untuk porsi luas daun yang terklasifikasi lesi.
+///
+/// Keparahan pada data evaluasi tidak pernah melewati 1, sehingga skala lima
+/// tingkat mengiklankan tingkat yang tidak pernah terjadi. Nilai yang dibaca
+/// pengguna karena itu adalah hasil pengukuran lesi, bukan perkiraan model.
 class SeverityMeter extends StatelessWidget {
   const SeverityMeter({
     super.key,
-    required this.score,
-    this.showScale = false,
+    required this.lesionRatio,
+    this.score = 0,
     this.height = 9,
     this.animate = true,
+    this.showLabel = true,
   });
 
+  final double lesionRatio;
   final int score;
-  final bool showScale;
   final double height;
   final bool animate;
+  final bool showLabel;
 
   @override
   Widget build(BuildContext context) {
     final color = severityColor(score);
-    final bars = Row(
-      children: List.generate(5, (index) {
-        final active = index <= score;
-        return Expanded(
-          child: Container(
-            height: height,
-            margin: EdgeInsets.only(right: index < 4 ? 4 : 0),
-            decoration: BoxDecoration(
-              color: active ? color : AppTheme.line,
-              borderRadius: BorderRadius.circular(height / 2),
-            ),
-          ),
-        );
-      }),
-    );
+    final value =
+        lesionRatio.isFinite ? lesionRatio.clamp(0.0, 1.0).toDouble() : 0.0;
+
+    Widget bar(double factor) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(height / 2),
+        child: LinearProgressIndicator(
+          value: factor,
+          minHeight: height,
+          backgroundColor: AppTheme.line,
+          color: color,
+        ),
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (animate)
           TweenAnimationBuilder<double>(
-            tween: Tween<double>(begin: 0, end: score.toDouble()),
+            tween: Tween<double>(begin: 0, end: value),
             duration: const Duration(milliseconds: 650),
             curve: Curves.easeOutCubic,
-            builder: (context, value, _) {
-              return Row(
-                children: List.generate(5, (index) {
-                  final active = index <= value.round();
-                  return Expanded(
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      height: height,
-                      margin: EdgeInsets.only(right: index < 4 ? 4 : 0),
-                      decoration: BoxDecoration(
-                        color: active ? color : AppTheme.line,
-                        borderRadius: BorderRadius.circular(height / 2),
-                      ),
-                    ),
-                  );
-                }),
-              );
-            },
+            builder: (context, animated, _) => bar(animated),
           )
         else
-          bars,
-        if (showScale) ...[
+          bar(value),
+        if (showLabel) ...[
           const SizedBox(height: 8),
-          const Row(
-            children: [
-              Expanded(
-                child: Text('0 Sehat', style: AppTheme.label),
-              ),
-              Expanded(
-                child: Text(
-                  '4 Sangat berat',
-                  textAlign: TextAlign.right,
-                  style: AppTheme.label,
-                ),
-              ),
-            ],
+          Text(
+            'Luas lesi ${(value * 100).toStringAsFixed(2)}% daun',
+            style: AppTheme.caption.copyWith(fontSize: 10.5),
           ),
         ],
       ],

@@ -245,42 +245,44 @@ class _EducationScreenState extends State<EducationScreen> {
           const SizedBox(height: 20),
 
           if (_query.isEmpty && _category == 'Semua') ...[
-            _FeatureCard(onTap: () => _openArticle(_articles.first)),
+            _FeatureCard(
+              article: _articles.first,
+              onTap: () => _openArticle(_articles.first),
+            ),
+            const SizedBox(height: 24),
+            const SectionTitle(
+              title: 'Cara memindai yang baik',
+              meta: 'Tiga hal yang menentukan kualitas hasil',
+            ),
+            const SizedBox(height: 10),
+            FieldCard(
+              child: Column(
+                children: [
+                  for (var i = 0; i < 3; i++) ...[
+                    _ScanTip(
+                      index: i + 1,
+                      title: const [
+                        'Satu daun, satu bingkai',
+                        'Cahaya cukup, tanpa bayangan',
+                        'Fokus pada lesi'
+                      ][i],
+                      text: const [
+                        'Isi bingkai dengan satu helai daun. Latar sawah yang '
+                            'luas membuat segmentasi lebih sulit.',
+                        'Hindari memotret saat matahari tepat di belakang daun '
+                            'atau saat bayangan tangan menutupi permukaan.',
+                        'Dekatkan kamera sampai tekstur bercak terlihat, lalu '
+                            'tahan diam sebelum menekan tombol.',
+                      ][i],
+                    ),
+                    if (i < 2) const Hairline(),
+                  ],
+                ],
+              ),
+            ),
             const SizedBox(height: 24),
           ],
 
-          const SectionTitle(
-            title: 'Cara memindai yang baik',
-            meta: 'Tiga hal yang menentukan kualitas hasil',
-          ),
-          const SizedBox(height: 10),
-          FieldCard(
-            child: Column(
-              children: [
-                for (var i = 0; i < 3; i++) ...[
-                  _ScanTip(
-                    index: i + 1,
-                    title: const [
-                      'Satu daun, satu bingkai',
-                      'Cahaya cukup, tanpa bayangan',
-                      'Fokus pada lesi'
-                    ][i],
-                    text: const [
-                      'Isi bingkai dengan satu helai daun. Latar sawah yang '
-                          'luas membuat segmentasi lebih sulit.',
-                      'Hindari memotret saat matahari tepat di belakang daun '
-                          'atau saat bayangan tangan menutupi permukaan.',
-                      'Dekatkan kamera sampai tekstur bercak terlihat, lalu '
-                          'tahan diam sebelum menekan tombol.',
-                    ][i],
-                  ),
-                  if (i < 2) const Hairline(),
-                ],
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 24),
           SectionTitle(
             title: 'Katalog penyakit',
             meta: _query.isEmpty
@@ -347,25 +349,37 @@ class _CategoryChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: selected ? AppTheme.primary : AppTheme.card,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: selected ? AppTheme.primary : AppTheme.line,
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            fontSize: 12,
-            fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-            color: selected ? Colors.white : AppTheme.onSurface,
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(999),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: selected ? AppTheme.primary : AppTheme.card,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: selected ? AppTheme.primary : AppTheme.line,
+                ),
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  color: selected ? Colors.white : AppTheme.onSurface,
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -374,8 +388,9 @@ class _CategoryChip extends StatelessWidget {
 }
 
 class _FeatureCard extends StatelessWidget {
-  const _FeatureCard({required this.onTap});
+  const _FeatureCard({required this.article, required this.onTap});
 
+  final Map<String, String> article;
   final VoidCallback onTap;
 
   @override
@@ -403,7 +418,7 @@ class _FeatureCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Antisipasi ledakan blas di musim penghujan',
+                        article['title']!,
                         style: AppTheme.h1.copyWith(
                           color: Colors.white,
                           fontSize: 21,
@@ -412,8 +427,7 @@ class _FeatureCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        'Waktu penyemprotan, pengaturan nitrogen, dan tanda '
-                        'awal yang perlu dilihat sebelum lesi melebar.',
+                        article['summary']!,
                         style: AppTheme.body.copyWith(
                           color: Colors.white.withValues(alpha: 0.72),
                           fontSize: 12.5,
@@ -423,7 +437,7 @@ class _FeatureCard extends StatelessWidget {
                       Row(
                         children: [
                           Text(
-                            '5 menit baca',
+                            '${article['read']} baca',
                             style: AppTheme.caption.copyWith(
                               color: Colors.white.withValues(alpha: 0.6),
                             ),
@@ -524,27 +538,26 @@ class _DiseaseTile extends StatelessWidget {
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
         shape: const Border(),
         collapsedShape: const Border(),
-        title: Text(
-          disease['name'] as String,
-          style: AppTheme.bodyStrong.copyWith(fontSize: 14),
-        ),
-        subtitle: Text(
-          disease['latin'] as String,
-          style: AppTheme.caption.copyWith(fontStyle: FontStyle.italic),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
+        title: Row(
           children: [
+            Expanded(
+              child: Text(
+                disease['name'] as String,
+                style: AppTheme.bodyStrong.copyWith(fontSize: 14),
+              ),
+            ),
+            const SizedBox(width: 8),
             Pill(
               label: disease['tag'] as String,
               foreground: AppTheme.primary,
               background: AppTheme.primaryFixed,
               dense: true,
             ),
-            const SizedBox(width: 4),
-            const Icon(Icons.expand_more_rounded,
-                size: 18, color: AppTheme.secondary),
           ],
+        ),
+        subtitle: Text(
+          disease['latin'] as String,
+          style: AppTheme.caption.copyWith(fontStyle: FontStyle.italic),
         ),
         children: [
           Text(disease['desc'] as String, style: AppTheme.body),

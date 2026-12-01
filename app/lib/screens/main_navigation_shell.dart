@@ -24,22 +24,6 @@ class MainNavigationShell extends StatefulWidget {
 
 class _MainNavigationShellState extends State<MainNavigationShell> {
   int _currentIndex = 0;
-  late final List<Widget> _pages;
-
-  @override
-  void initState() {
-    super.initState();
-    _pages = [
-      ScannerScreen(
-        cameras: widget.cameras,
-        classifierService: widget.classifierService,
-      ),
-      HistoryScreen(
-        onNavigateToScanner: () => _select(0),
-      ),
-      const EducationScreen(),
-    ];
-  }
 
   void _select(int index) {
     if (index == 1) {
@@ -51,7 +35,22 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(index: _currentIndex, children: _pages),
+      // Children dibangun ulang tiap frame agar ScannerScreen menerima
+      // isActive terbaru dan dapat menjeda pratinjau di tab lain.
+      body: IndexedStack(
+        index: _currentIndex,
+        children: [
+          ScannerScreen(
+            cameras: widget.cameras,
+            classifierService: widget.classifierService,
+            isActive: _currentIndex == 0,
+          ),
+          HistoryScreen(
+            onNavigateToScanner: () => _select(0),
+          ),
+          const EducationScreen(),
+        ],
+      ),
       bottomNavigationBar: _PadiBottomBar(
         currentIndex: _currentIndex,
         onSelect: _select,
@@ -172,6 +171,7 @@ class _ScanTab extends StatelessWidget {
       button: true,
       selected: selected,
       label: 'Pindai daun',
+      excludeSemantics: true,
       child: GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,

@@ -44,11 +44,19 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
       if (!mounted) return;
       setState(() {
         _recommendation = recommendation;
+        _error = null;
         _isLoading = false;
       });
-      await HistoryService.saveResult(
+      final saved = await HistoryService.saveResult(
         widget.result.copyWith(recommendation: recommendation),
       );
+      if (!saved && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Hasil tidak dapat disimpan ke riwayat perangkat.'),
+          ),
+        );
+      }
     } on RecommendationException catch (error) {
       if (!mounted) return;
       setState(() {
@@ -71,9 +79,16 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
       _error = null;
       _isLoading = false;
     });
-    await HistoryService.saveResult(
+    final saved = await HistoryService.saveResult(
       widget.result.copyWith(recommendation: offline),
     );
+    if (!saved && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Hasil tidak dapat disimpan ke riwayat perangkat.'),
+        ),
+      );
+    }
   }
 
   Future<void> _copyPlan() async {
@@ -165,7 +180,9 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
           EmptyPanel(
             icon: Icons.cloud_off_outlined,
             title: 'Rencana AI belum tersusun',
-            message: _error ?? 'Layanan AI tidak dapat dihubungi.',
+            message: _error ??
+                'Rencana belum bisa disusun. Periksa koneksi, atau pakai '
+                    'panduan offline di bawah.',
             action: Column(
               children: [
                 SizedBox(
@@ -203,9 +220,18 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
       children: [
+        if (_error != null) ...[
+          NoteStrip(tone: NoteTone.danger, text: _error!),
+          const SizedBox(height: 12),
+        ],
         _SourceLine(recommendation: rec),
         const SizedBox(height: 12),
-        Text(rec.headline, style: AppTheme.display),
+        Text(
+          rec.headline,
+          style: AppTheme.h1.copyWith(fontSize: 20),
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+        ),
         const SizedBox(height: 10),
         Text(rec.summary, style: AppTheme.body),
         const SizedBox(height: 16),

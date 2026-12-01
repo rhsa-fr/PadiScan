@@ -72,7 +72,8 @@ class PadiScanApp extends StatelessWidget {
 }
 
 /// Membatasi lebar tampilan di browser agar proporsi antarmuka mobile tetap
-/// terjaga saat dibuka di layar desktop.
+/// terjaga saat dibuka di layar desktop. Di layar sempit (<600 px) frame
+/// dilewati agar konten tidak menyusut oleh padding dan radius.
 class _WebPhoneFrame extends StatelessWidget {
   final Widget child;
 
@@ -80,33 +81,41 @@ class _WebPhoneFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(
-      color: const Color(0xFF0A140F),
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(26),
-                border: Border.all(color: const Color(0x1AFFFFFF)),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x66000000),
-                    blurRadius: 40,
-                    offset: Offset(0, 18),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 600) {
+          return child;
+        }
+        return ColoredBox(
+          color: const Color(0xFF0A140F),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: ConstrainedBox(
+                constraints:
+                    const BoxConstraints(maxWidth: 460, maxHeight: 900),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(26),
+                    border: Border.all(color: const Color(0x1AFFFFFF)),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x66000000),
+                        blurRadius: 40,
+                        offset: Offset(0, 18),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(26),
-                child: child,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(26),
+                    child: child,
+                  ),
+                ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

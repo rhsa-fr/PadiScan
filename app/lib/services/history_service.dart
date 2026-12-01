@@ -27,7 +27,8 @@ class HistoryService {
     }
   }
 
-  static Future<void> saveResult(DiagnosisResult result) async {
+  /// Mengembalikan true hanya bila riwayat benar-benar tersimpan.
+  static Future<bool> saveResult(DiagnosisResult result) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final history = await getHistory();
@@ -40,10 +41,16 @@ class HistoryService {
       }
 
       final rawList = history.map((item) => jsonEncode(item.toJson())).toList();
-      await prefs.setStringList(_key, rawList);
+      final persisted = await prefs.setStringList(_key, rawList);
+      if (!persisted) {
+        debugPrint('HistoryService saveResult: penyimpanan menolak data');
+        return false;
+      }
       historyNotifier.value++;
+      return true;
     } catch (e) {
       debugPrint('HistoryService saveResult error: $e');
+      return false;
     }
   }
 

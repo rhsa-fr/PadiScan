@@ -154,7 +154,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     total: _history.length,
                     infected: infected,
                     healthy: healthy,
-                    history: _history,
                   ),
                   const SizedBox(height: 18),
                   Wrap(
@@ -185,7 +184,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       message: _history.isEmpty
                           ? 'Pindai satu helai daun padi. Hasil diagnosis, '
                               'tingkat keparahan, dan rencana penanganan akan '
-                              'tersimpan otomatis di sini.'
+                              'tersimpan di perangkat ini selama penyimpanan '
+                              'masih tersedia.'
                           : 'Coba pilih filter lain atau pindai daun baru.',
                       action: _history.isEmpty
                           ? FilledButton.icon(
@@ -201,14 +201,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       padding: EdgeInsets.zero,
                       child: Column(
                         children: [
-                          for (var i = 0; i < _filtered.length; i++) ...[
+                          for (final (i, item) in _filtered.indexed) ...[
                             _HistoryRow(
-                              result: _filtered[i],
-                              onDeleted: () async {
-                                await HistoryService.deleteResult(
-                                  _filtered[i].id,
-                                );
-                              },
+                              result: item,
+                              onDeleted: () =>
+                                  HistoryService.deleteResult(item.id),
                             ),
                             if (i < _filtered.length - 1)
                               const Hairline(indent: 16),
@@ -234,19 +231,26 @@ class _Summary extends StatelessWidget {
     required this.total,
     required this.infected,
     required this.healthy,
-    required this.history,
   });
 
   final int total;
   final int infected;
   final int healthy;
-  final List<DiagnosisResult> history;
 
   @override
   Widget build(BuildContext context) {
-    final counts = List<int>.generate(5, (score) {
-      return history.where((item) => item.severityScore == score).length;
-    });
+    Widget legend(Color color, String label) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 5),
+            Text(label, style: AppTheme.caption.copyWith(fontSize: 10.5)),
+          ],
+        );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -284,14 +288,18 @@ class _Summary extends StatelessWidget {
                 : Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (var score = 0; score < 5; score++)
-                        if (counts[score] > 0)
-                          Expanded(
-                            flex: counts[score],
-                            child: ColoredBox(
-                              color: severityColor(score),
-                            ),
+                      if (healthy > 0)
+                        Expanded(
+                          flex: healthy,
+                          child: const ColoredBox(
+                            color: AppTheme.primaryContainer,
                           ),
+                        ),
+                      if (infected > 0)
+                        Expanded(
+                          flex: infected,
+                          child: const ColoredBox(color: AppTheme.ochre),
+                        ),
                     ],
                   ),
           ),
@@ -301,32 +309,8 @@ class _Summary extends StatelessWidget {
           spacing: 14,
           runSpacing: 6,
           children: [
-            for (var score = 0; score < 5; score++)
-              if (counts[score] > 0)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: BoxDecoration(
-                        color: severityColor(score),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      '${const [
-                        'Sehat',
-                        'Ringan',
-                        'Sedang',
-                        'Berat',
-                        'Sangat berat',
-                      ][score]} ${counts[score]}',
-                      style: AppTheme.caption.copyWith(fontSize: 10.5),
-                    ),
-                  ],
-                ),
+            legend(AppTheme.primaryContainer, 'Sehat $healthy'),
+            legend(AppTheme.ochre, 'Bergejala $infected'),
           ],
         ),
       ],
@@ -349,43 +333,50 @@ class _FilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: selected ? AppTheme.primary : AppTheme.card,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: selected ? AppTheme.primary : AppTheme.line,
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: GestureDetector(
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: selected ? AppTheme.primary : AppTheme.card,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: selected ? AppTheme.primary : AppTheme.line,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 12,
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                    color: selected ? Colors.white : AppTheme.onSurface,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  '$count',
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: selected
+                        ? Colors.white.withValues(alpha: 0.7)
+                        : AppTheme.secondary,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 12,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: selected ? Colors.white : AppTheme.onSurface,
-              ),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              '$count',
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: selected
-                    ? Colors.white.withValues(alpha: 0.7)
-                    : AppTheme.secondary,
-              ),
-            ),
-          ],
         ),
       ),
     );
@@ -412,8 +403,33 @@ class _HistoryRow extends StatelessWidget {
         child: const Icon(Icons.delete_outline_rounded, color: Colors.white),
       ),
       confirmDismiss: (_) async {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Hapus pemindaian ini?'),
+            content: const Text(
+              'Catatan pemindaian dan gambar tahapannya akan dihapus '
+              'permanen dari perangkat ini.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Batal'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                style: TextButton.styleFrom(foregroundColor: AppTheme.clay),
+                child: const Text('Hapus'),
+              ),
+            ],
+          ),
+        );
+        return confirmed == true;
+      },
+      onDismissed: (_) async {
+        // Dijalankan setelah animasi buang selesai agar data tidak terhapus
+        // saat item masih berada di pohon widget.
         await onDeleted();
-        return true;
       },
       child: Material(
         color: Colors.transparent,
@@ -466,14 +482,16 @@ class _HistoryRow extends StatelessWidget {
                           SizedBox(
                             width: 54,
                             child: SeverityMeter(
+                              lesionRatio: result.lesionRatio,
                               score: result.severityScore,
                               height: 4,
                               animate: false,
+                              showLabel: false,
                             ),
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            result.shortSeverityLabel,
+                            result.severityScore == 0 ? 'Sehat' : 'Bergejala',
                             style: AppTheme.label.copyWith(
                               color: color,
                               letterSpacing: 0.2,

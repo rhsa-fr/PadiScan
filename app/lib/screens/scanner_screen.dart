@@ -16,6 +16,7 @@ import '../theme/app_theme.dart';
 import '../widgets/animated_scanner_reticle.dart';
 import '../widgets/animated_shutter_button.dart';
 import '../widgets/padiscan_logo.dart';
+import '../widgets/ui_kit.dart' show NoteStrip, NoteTone;
 import 'diagnosis_screen.dart';
 
 class ScannerScreen extends StatefulWidget {
@@ -23,10 +24,14 @@ class ScannerScreen extends StatefulWidget {
     super.key,
     this.cameras,
     required this.classifierService,
+    this.isActive = true,
   });
 
   final List<CameraDescription>? cameras;
   final ClassifierService classifierService;
+
+  /// False saat tab lain menutupi layar ini; pratinjau kamera dijeda.
+  final bool isActive;
 
   @override
   State<ScannerScreen> createState() => _ScannerScreenState();
@@ -39,6 +44,9 @@ class _ScannerScreenState extends State<ScannerScreen>
   bool _isInitializingCamera = false;
   bool _isProcessing = false;
   bool _isFlashOn = false;
+  bool _flashSupported = true;
+  bool _appInForeground = true;
+  String? _cameraError;
   final ImagePicker _picker = ImagePicker();
 
   @override
@@ -47,6 +55,12 @@ class _ScannerScreenState extends State<ScannerScreen>
     WidgetsBinding.instance.addObserver(this);
     _initCamera();
   }
+
+  String _cameraPermissionMessage() => kIsWeb
+      ? 'Izin kamera ditolak. Buka ikon kunci di address bar, izinkan kamera, '
+          'lalu muat ulang halaman.'
+      : 'Izin kamera ditolak. Buka Pengaturan > Aplikasi > PadiScan > Izin > '
+          'Kamera, lalu kembali ke sini.';
 
   Future<void> _initCamera() async {
     if (_isInitializingCamera) return;
@@ -64,7 +78,9 @@ class _ScannerScreenState extends State<ScannerScreen>
       } catch (e) {
         debugPrint('Deteksi kamera gagal (fallback galeri): $e');
         _isInitializingCamera = false;
-        if (mounted) setState(() {});
+        if (mounted) {
+          setState(() => _cameraError = _cameraPermissionMessage());
+        }
         return;
       }
     }
@@ -91,13 +107,60 @@ class _ScannerScreenState extends State<ScannerScreen>
       setState(() {
         _cameraController = controller;
         _isCameraInitialized = true;
+        _cameraError = null;
+        // Init yang berhasil membuktikan perangkat mendukung torch.
+        _flashSupported = true;
       });
+      if (!widget.isActive) _syncPreviewState();
     } catch (e) {
       debugPrint('Camera init error: $e');
+      // Kontroller yang gagal init tetap memegang kamera pada sebagian
+      // perangkat, sehingga tombol coba lagi ditolak "camera in use".
+      try {
+        await controller.dispose();
+      } catch (disposeError) {
+        debugPrint('Camera dispose error: $disposeError');
+      }
+      _cameraError = _cameraPermissionMessage();
     } finally {
       _isInitializingCamera = false;
       if (mounted) setState(() {});
     }
+  }
+
+  @override
+  void didUpdateWidget(covariant ScannerScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isActive != widget.isActive) {
+      _syncPreviewState();
+    }
+  }
+
+  /// Mencegah pratinjau terus menangkap frame saat tab lain aktif atau
+  /// aplikasi tidak berada di depan.
+  Future<void> _syncPreviewState() async {
+    final controller = _cameraController;
+    if (controller == null || !controller.value.isInitialized) return;
+    if (!mounted) return;
+    try {
+      if (widget.isActive && _appInForeground) {
+        await controller.resumePreview();
+      } else {
+        await controller.pausePreview();
+      }
+    } catch (e) {
+      debugPrint('Preview pause/resume gagal: $e');
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Pratinjau dijeda juga saat `inactive`, misalnya app switcher atau
+    // panggilan masuk, agar kamera tidak ditahan di latar.
+    final foreground = state == AppLifecycleState.resumed;
+    if (_appInForeground == foreground) return;
+    _appInForeground = foreground;
+    _syncPreviewState();
   }
 
   @override
@@ -118,6 +181,7 @@ class _ScannerScreenState extends State<ScannerScreen>
       setState(() => _isFlashOn = newFlash);
     } catch (e) {
       debugPrint('Flash error: $e');
+      if (mounted) setState(() => _flashSupported = false);
     }
   }
 
@@ -180,15 +244,6 @@ class _ScannerScreenState extends State<ScannerScreen>
       }
 
       final String scanId = DateTime.now().millisecondsSinceEpoch.toString();
-      final Uint8List originalBytes = kIsWeb
-          ? Uint8List.fromList(
-              img.encodeJpg(_resizeForWeb(decoded, 640), quality: 65),
-            )
-          : bytes;
-      final String savedImagePath = await HistoryService.persistImage(
-        originalBytes,
-        'scan_$scanId.jpg',
-      );
 
       final cvResult = CVPipelineService.process(decoded);
 
@@ -198,6 +253,18 @@ class _ScannerScreenState extends State<ScannerScreen>
         await _showRejectedSheet();
         return;
       }
+
+      // Foto asli baru disimpan setelah lolos gerbang daun agar penolakan
+      // tidak meninggalkan berkas yatim di disk.
+      final Uint8List originalBytes = kIsWeb
+          ? Uint8List.fromList(
+              img.encodeJpg(_resizeForWeb(decoded, 640), quality: 65),
+            )
+          : bytes;
+      final String savedImagePath = await HistoryService.persistImage(
+        originalBytes,
+        'scan_$scanId.jpg',
+      );
 
       final String? overlayPath = await _persistStageImage(
         cvResult.overlayImage,
@@ -237,14 +304,21 @@ class _ScannerScreenState extends State<ScannerScreen>
         leafAreaRatio: cvResult.leafAreaRatio,
         rejectReason: cvResult.rejectReason,
         timestamp: DateTime.now(),
-        plotName: 'Sawah Blok Jatibarang, Indramayu',
+        plotName: 'Petak belum diatur',
         isSimulated: cnnResult['is_simulated'] == true,
       );
 
-      await HistoryService.saveResult(result);
+      final saved = await HistoryService.saveResult(result);
 
       if (!mounted) return;
       setState(() => _isProcessing = false);
+      if (!saved) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Hasil tidak dapat disimpan ke riwayat perangkat.'),
+          ),
+        );
+      }
       Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => DiagnosisScreen(result: result)),
@@ -252,8 +326,13 @@ class _ScannerScreenState extends State<ScannerScreen>
     } catch (e) {
       if (!mounted) return;
       setState(() => _isProcessing = false);
+      debugPrint('Pipeline diagnosis gagal: $e');
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Terjadi kesalahan: $e')),
+        const SnackBar(
+          content: Text(
+            'Foto gagal diproses. Coba ambil ulang atau pilih dari galeri.',
+          ),
+        ),
       );
     }
   }
@@ -369,31 +448,50 @@ class _ScannerScreenState extends State<ScannerScreen>
   }
 
   Widget _buildReadyState() {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        const AnimatedScannerReticle(size: 250),
-        const SizedBox(height: 16),
-        const Text(
-          'Isi bingkai dengan satu helai daun',
-          style: TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-            color: Colors.white,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Reticle 250 px tidak muat di frame web pendek; sisakan ruang untuk
+        // teks petunjuk dan jaga ukuran minimum yang masih bisa dibidik.
+        final reticleSize = math.max(
+          140.0,
+          math.min(250.0, constraints.maxHeight - 90),
+        );
+        return Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppTheme.night.withValues(alpha: 0.62),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedScannerReticle(size: reticleSize),
+                const SizedBox(height: 16),
+                const Text(
+                  'Isi bingkai dengan satu helai daun',
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  'Jarak 15–20 cm · hindari bayangan tangan',
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w500,
+                    color: Colors.white.withValues(alpha: 0.72),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 3),
-        Text(
-          'Jarak 15–20 cm · hindari bayangan tangan',
-          style: TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            fontSize: 10.5,
-            fontWeight: FontWeight.w500,
-            color: Colors.white.withValues(alpha: 0.55),
-          ),
-        ),
-      ],
+        );
+      },
     );
   }
 
@@ -441,6 +539,14 @@ class _ScannerScreenState extends State<ScannerScreen>
                 color: Colors.white.withValues(alpha: 0.6),
               ),
             ),
+            if (_cameraError != null) ...[
+              const SizedBox(height: 16),
+              NoteStrip(
+                tone: NoteTone.warning,
+                icon: Icons.no_photography_outlined,
+                text: _cameraError!,
+              ),
+            ],
             const SizedBox(height: 20),
             FilledButton.icon(
               style: FilledButton.styleFrom(
@@ -450,7 +556,11 @@ class _ScannerScreenState extends State<ScannerScreen>
               onPressed: _isInitializingCamera ? null : _initCamera,
               icon: const Icon(Icons.camera_alt_outlined, size: 18),
               label: Text(
-                _isInitializingCamera ? 'Mengaktifkan…' : 'Aktifkan kamera',
+                _isInitializingCamera
+                    ? 'Mengaktifkan…'
+                    : _cameraError != null
+                        ? 'Coba aktifkan lagi'
+                        : 'Aktifkan kamera',
               ),
             ),
           ],
@@ -520,7 +630,7 @@ class _ScannerScreenState extends State<ScannerScreen>
                         fontFamily: AppTheme.fontFamily,
                         fontSize: 10,
                         fontWeight: FontWeight.w500,
-                        color: Colors.white.withValues(alpha: 0.55),
+                        color: Colors.white.withValues(alpha: 0.72),
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -551,7 +661,11 @@ class _ScannerScreenState extends State<ScannerScreen>
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      _isCameraInitialized ? 'Kamera aktif' : 'Mode galeri',
+                      _isCameraInitialized
+                          ? 'Kamera aktif'
+                          : _isInitializingCamera
+                              ? 'Menyalakan kamera…'
+                              : 'Kamera nonaktif',
                       style: const TextStyle(
                         fontFamily: AppTheme.fontFamily,
                         fontSize: 10,
@@ -570,7 +684,7 @@ class _ScannerScreenState extends State<ScannerScreen>
               const Icon(Icons.place_outlined, size: 13, color: AppTheme.lime),
               const SizedBox(width: 5),
               Text(
-                'Sawah Blok Jatibarang, Indramayu',
+                'Petak belum diatur',
                 style: TextStyle(
                   fontFamily: AppTheme.fontFamily,
                   fontSize: 11,
@@ -590,7 +704,7 @@ class _ScannerScreenState extends State<ScannerScreen>
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.55),
+        color: Colors.black.withValues(alpha: 0.68),
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
       ),
@@ -618,12 +732,10 @@ class _ScannerScreenState extends State<ScannerScreen>
                 onTap: _capturePhoto,
               ),
               _RoundAction(
-                icon: _isFlashOn
-                    ? Icons.flash_on_rounded
-                    : Icons.flash_off_rounded,
+                icon: _isFlashOn ? Icons.flash_on_rounded : Icons.flash_off,
                 tooltip: 'Lampu kilat',
                 active: _isFlashOn,
-                onTap: _toggleFlash,
+                onTap: _flashSupported ? _toggleFlash : null,
               ),
             ],
           ),
@@ -693,7 +805,7 @@ class _GuideItem extends StatelessWidget {
             fontFamily: AppTheme.fontFamily,
             fontSize: 10.5,
             fontWeight: FontWeight.w600,
-            color: Colors.white.withValues(alpha: 0.78),
+            color: Colors.white.withValues(alpha: 0.92),
           ),
         ),
       ],
@@ -711,7 +823,7 @@ class _RoundAction extends StatelessWidget {
 
   final IconData icon;
   final String tooltip;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final bool active;
 
   @override
@@ -732,7 +844,11 @@ class _RoundAction extends StatelessWidget {
             child: Icon(
               icon,
               size: 23,
-              color: active ? AppTheme.lime : Colors.white,
+              color: onTap == null
+                  ? Colors.white.withValues(alpha: 0.35)
+                  : active
+                      ? AppTheme.lime
+                      : Colors.white,
             ),
           ),
         ),
@@ -780,7 +896,7 @@ class _ProcessingOverlay extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                'Quality gate → segmentasi ExG → klasifikasi CNN',
+                'Memeriksa ketajaman foto → memetakan daun → mengenali penyakit',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: AppTheme.fontFamily,
