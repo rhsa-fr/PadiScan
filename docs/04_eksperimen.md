@@ -56,7 +56,7 @@ Tiga konfigurasi, masing-masing 3 seed (42, 7, 2024):
 
 | Kode | Masukan model | Perlakuan pengolahan citra |
 |---|---|---|
-| **A** | 224×224×3 | letterbox saja (baseline, setara model lama) |
+| **A** | 224×224×3 | letterbox saja (baseline citra utuh) |
 | **B** | 224×224×3 | crop ROI daun + letterbox |
 | **C** | 224×224×3 | crop ROI + latar di luar mask daun diganti warna netral (128,128,128) |
 

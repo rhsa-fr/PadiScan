@@ -1,13 +1,17 @@
-import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
+
 import '../models/diagnosis_result.dart';
 import '../services/classifier_service.dart';
 import '../services/cv_pipeline_service.dart';
 import '../services/history_service.dart';
+import '../services/image_store.dart' show imageExists;
 import '../theme/app_theme.dart';
 import '../widgets/animated_scanner_reticle.dart';
 import '../widgets/animated_shutter_button.dart';
@@ -15,22 +19,24 @@ import '../widgets/padiscan_logo.dart';
 import 'diagnosis_screen.dart';
 
 class ScannerScreen extends StatefulWidget {
-  final List<CameraDescription>? cameras;
-  final ClassifierService classifierService;
-
   const ScannerScreen({
     super.key,
     this.cameras,
     required this.classifierService,
   });
 
+  final List<CameraDescription>? cameras;
+  final ClassifierService classifierService;
+
   @override
   State<ScannerScreen> createState() => _ScannerScreenState();
 }
 
-class _ScannerScreenState extends State<ScannerScreen> with WidgetsBindingObserver {
+class _ScannerScreenState extends State<ScannerScreen>
+    with WidgetsBindingObserver {
   CameraController? _cameraController;
   bool _isCameraInitialized = false;
+  bool _isInitializingCamera = false;
   bool _isProcessing = false;
   bool _isFlashOn = false;
   final ImagePicker _picker = ImagePicker();
@@ -43,24 +49,54 @@ class _ScannerScreenState extends State<ScannerScreen> with WidgetsBindingObserv
   }
 
   Future<void> _initCamera() async {
-    if (widget.cameras != null && widget.cameras!.isNotEmpty) {
-      final camera = widget.cameras!.first;
-      _cameraController = CameraController(
-        camera,
-        ResolutionPreset.medium,
-        enableAudio: false,
-      );
+    if (_isInitializingCamera) return;
+    _isInitializingCamera = true;
 
+    var cameras = widget.cameras;
+
+    // Di web daftar kamera dimuat setelah UI tampil agar prompt izin
+    // getUserMedia tidak menahan frame pertama aplikasi.
+    if (cameras == null || cameras.isEmpty) {
       try {
-        await _cameraController!.initialize();
-        if (mounted) {
-          setState(() {
-            _isCameraInitialized = true;
-          });
-        }
+        // Jangan menggantung selamanya bila prompt izin tidak pernah dijawab.
+        cameras = await availableCameras()
+            .timeout(const Duration(seconds: 15));
       } catch (e) {
-        debugPrint('Camera init error: $e');
+        debugPrint('Deteksi kamera gagal (fallback galeri): $e');
+        _isInitializingCamera = false;
+        if (mounted) setState(() {});
+        return;
       }
+    }
+
+    if (cameras.isEmpty) {
+      _isInitializingCamera = false;
+      if (mounted) setState(() {});
+      return;
+    }
+
+    final camera = cameras.first;
+    final controller = CameraController(
+      camera,
+      ResolutionPreset.medium,
+      enableAudio: false,
+    );
+
+    try {
+      await controller.initialize().timeout(const Duration(seconds: 15));
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      setState(() {
+        _cameraController = controller;
+        _isCameraInitialized = true;
+      });
+    } catch (e) {
+      debugPrint('Camera init error: $e');
+    } finally {
+      _isInitializingCamera = false;
+      if (mounted) setState(() {});
     }
   }
 
@@ -72,10 +108,13 @@ class _ScannerScreenState extends State<ScannerScreen> with WidgetsBindingObserv
   }
 
   Future<void> _toggleFlash() async {
-    if (_cameraController == null || !_cameraController!.value.isInitialized) return;
+    if (_cameraController == null || !_cameraController!.value.isInitialized) {
+      return;
+    }
     try {
       final newFlash = !_isFlashOn;
-      await _cameraController!.setFlashMode(newFlash ? FlashMode.torch : FlashMode.off);
+      await _cameraController!
+          .setFlashMode(newFlash ? FlashMode.torch : FlashMode.off);
       setState(() => _isFlashOn = newFlash);
     } catch (e) {
       debugPrint('Flash error: $e');
@@ -85,7 +124,7 @@ class _ScannerScreenState extends State<ScannerScreen> with WidgetsBindingObserv
   Future<void> _pickFromGallery() async {
     final XFile? file = await _picker.pickImage(source: ImageSource.gallery);
     if (file != null) {
-      await _runDiagnosisPipeline(file.path);
+      await _runDiagnosisPipeline(file);
     }
   }
 
@@ -93,134 +132,94 @@ class _ScannerScreenState extends State<ScannerScreen> with WidgetsBindingObserv
     if (_cameraController != null && _cameraController!.value.isInitialized) {
       try {
         final XFile file = await _cameraController!.takePicture();
-        await _runDiagnosisPipeline(file.path);
+        await _runDiagnosisPipeline(file);
       } catch (e) {
         debugPrint('Capture error: $e');
       }
     } else {
-      // Fallback jika kamera tidak aktif (bisa langsung pilih galeri)
       await _pickFromGallery();
     }
   }
 
-  Future<void> _runDiagnosisPipeline(String imagePath) async {
+  /// Mengecilkan citra khusus web agar data URL yang disimpan ke localStorage
+  /// tetap ringan.
+  img.Image _resizeForWeb(img.Image image, int maxDimension) {
+    final longest = math.max(image.width, image.height);
+    if (longest <= maxDimension) return image;
+    return img.copyResize(
+      image,
+      width: image.width >= image.height ? maxDimension : null,
+      height: image.height > image.width ? maxDimension : null,
+      interpolation: img.Interpolation.linear,
+    );
+  }
+
+  Future<String?> _persistStageImage(
+    img.Image? image,
+    String fileName, {
+    int webMaxDimension = 480,
+    int webQuality = 55,
+  }) async {
+    if (image == null) return null;
+    final output = kIsWeb ? _resizeForWeb(image, webMaxDimension) : image;
+    final bytes = Uint8List.fromList(
+      img.encodeJpg(output, quality: kIsWeb ? webQuality : 92),
+    );
+    final reference = await HistoryService.persistImage(bytes, fileName);
+    return imageExists(reference) ? reference : null;
+  }
+
+  Future<void> _runDiagnosisPipeline(XFile source) async {
     setState(() => _isProcessing = true);
 
     try {
-      // 1. Baca dan decode citra
-      final bytes = await File(imagePath).readAsBytes();
+      final bytes = await source.readAsBytes();
       final decoded = img.decodeImage(bytes);
       if (decoded == null) {
         throw Exception('Gagal membaca data citra.');
       }
 
-      // 2. Simpan salinan permanen ke dokumen aplikasi
       final String scanId = DateTime.now().millisecondsSinceEpoch.toString();
-      final String savedImagePath = await HistoryService.persistImage(imagePath, 'scan_$scanId.jpg');
+      final Uint8List originalBytes = kIsWeb
+          ? Uint8List.fromList(
+              img.encodeJpg(_resizeForWeb(decoded, 640), quality: 65),
+            )
+          : bytes;
+      final String savedImagePath = await HistoryService.persistImage(
+        originalBytes,
+        'scan_$scanId.jpg',
+      );
 
-      // 3. Jalankan Pengolahan Citra Klasik (Quality Gate + ExG + CIELab Lesion)
       final cvResult = CVPipelineService.process(decoded);
 
-      // 4. Validasi Objek Bukan Daun: Tolak Pemindaian dan Munculkan Modal
       if (!cvResult.isLeaf) {
         if (!mounted) return;
         setState(() => _isProcessing = false);
-        await showModalBottomSheet<void>(
-          context: context,
-          backgroundColor: Colors.white,
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          builder: (ctx) => Padding(
-            padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 48,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFFEF2F2),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.block_rounded, size: 40, color: Color(0xFFDC2626)),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Citra Ditolak: Bukan Daun Padi',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Sistem visi komputer mendeteksi objek bukan helai daun padi (kandungan klorofil tidak memenuhi syarat).\n\nSilakan arahkan kamera tegak lurus pada helai daun padi.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 13, color: Color(0xFF64748B), height: 1.4),
-                ),
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    icon: const Icon(Icons.camera_alt_outlined, size: 18),
-                    label: const Text('Ambil Foto Daun Ulang', style: TextStyle(fontWeight: FontWeight.bold)),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.primaryContainer,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-
-        return; // Hentikan proses, jangan lanjut ke CNN atau riwayat
+        await _showRejectedSheet();
+        return;
       }
 
-      // 5. Simpan Citra Tahapan Visi Komputer
-      String? overlayPath;
-      String? exgPath;
-      String? leafMaskPath;
-      final appDir = await getApplicationDocumentsDirectory();
-      final scansDir = Directory('${appDir.path}/scans');
-      if (!scansDir.existsSync()) {
-        scansDir.createSync(recursive: true);
-      }
+      final String? overlayPath = await _persistStageImage(
+        cvResult.overlayImage,
+        'overlay_$scanId.jpg',
+        webMaxDimension: 560,
+        webQuality: 62,
+      );
+      final String? exgPath = await _persistStageImage(
+        cvResult.exgImage,
+        'exg_$scanId.jpg',
+      );
+      final String? leafMaskPath = await _persistStageImage(
+        cvResult.leafMaskImage,
+        'leaf_$scanId.jpg',
+      );
 
-      if (cvResult.overlayImage != null) {
-        final overlayFile = File('${scansDir.path}/overlay_$scanId.jpg');
-        await overlayFile.writeAsBytes(img.encodeJpg(cvResult.overlayImage!));
-        overlayPath = overlayFile.path;
-      }
-      if (cvResult.exgImage != null) {
-        final exgFile = File('${scansDir.path}/exg_$scanId.jpg');
-        await exgFile.writeAsBytes(img.encodeJpg(cvResult.exgImage!));
-        exgPath = exgFile.path;
-      }
-      if (cvResult.leafMaskImage != null) {
-        final leafFile = File('${scansDir.path}/leaf_$scanId.jpg');
-        await leafFile.writeAsBytes(img.encodeJpg(cvResult.leafMaskImage!));
-        leafMaskPath = leafFile.path;
-      }
-
-      // 6. Jalankan Klasifikasi CNN TFLite dengan Decision Fusion
       final cnnResult = await widget.classifierService.predict(
         decoded,
         cvLesionRatio: cvResult.lesionRatio,
         cvSeverityScore: cvResult.severityScore,
       );
 
-      // 7. Bentuk objek DiagnosisResult
       final result = DiagnosisResult(
         id: scanId,
         imagePath: savedImagePath,
@@ -239,261 +238,570 @@ class _ScannerScreenState extends State<ScannerScreen> with WidgetsBindingObserv
         rejectReason: cvResult.rejectReason,
         timestamp: DateTime.now(),
         plotName: 'Sawah Blok Jatibarang, Indramayu',
+        isSimulated: cnnResult['is_simulated'] == true,
       );
 
-      // 8. Simpan ke Riwayat Lokal
       await HistoryService.saveResult(result);
 
-      if (mounted) {
-        setState(() => _isProcessing = false);
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => DiagnosisScreen(result: result),
-          ),
-        );
-      }
+      if (!mounted) return;
+      setState(() => _isProcessing = false);
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => DiagnosisScreen(result: result)),
+      );
     } catch (e) {
-      if (mounted) {
-        setState(() => _isProcessing = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Terjadi kesalahan: $e')),
-        );
-      }
+      if (!mounted) return;
+      setState(() => _isProcessing = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Terjadi kesalahan: $e')),
+      );
+    }
+  }
+
+  Future<void> _showRejectedSheet() async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          22,
+          14,
+          22,
+          MediaQuery.of(ctx).padding.bottom + 26,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppTheme.line,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: AppTheme.claySoft,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: const Icon(Icons.eco_outlined,
+                  color: AppTheme.clay, size: 26),
+            ),
+            const SizedBox(height: 14),
+            Text('Objek belum terbaca sebagai daun',
+                style: AppTheme.h1.copyWith(fontSize: 20)),
+            const SizedBox(height: 6),
+            Text(
+              'Segmentasi klorofil tidak menemukan area daun yang cukup. '
+              'Dekatkan kamera ke satu helai daun dan pastikan latar tidak '
+              'mendominasi bingkai.',
+              style: AppTheme.body,
+            ),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () => Navigator.pop(ctx, 'camera'),
+                child: const Text('Ambil ulang'),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                onPressed: () => Navigator.pop(ctx, 'gallery'),
+                child: const Text('Pilih foto dari galeri'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (action == 'gallery' && mounted) {
+      await _pickFromGallery();
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: AppTheme.night,
       body: Stack(
+        fit: StackFit.expand,
         children: [
-          // 1. Live Camera Preview atau Fallback
-          Positioned.fill(
-            child: _isCameraInitialized && _cameraController != null
-                ? CameraPreview(_cameraController!)
-                : Container(
-                    color: const Color(0xFF1E293B),
-                    child: Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.camera_alt_outlined, size: 64, color: Colors.white.withValues(alpha: 0.4)),
-                          const SizedBox(height: 12),
-                          const Text(
-                            'Kamera Siap Digunakan',
-                            style: TextStyle(color: Colors.white70, fontSize: 16),
-                          ),
-                          const SizedBox(height: 8),
-                          ElevatedButton.icon(
-                            icon: const Icon(Icons.photo_library),
-                            label: const Text('Pilih Foto dari Galeri'),
-                            onPressed: _pickFromGallery,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-          ),
-
-          // 2. Top Header Strip dengan Logo PadiScan & GPS Telemetri
-          Positioned(
-            top: MediaQuery.of(context).padding.top + 8,
-            left: 16,
-            right: 16,
+          _buildPreview(),
+          const _PreviewScrims(),
+          SafeArea(
+            bottom: false,
             child: Column(
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.65),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.white12),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          const PadiScanLogo(size: 26),
-                          const SizedBox(width: 8),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: const [
-                              Text(
-                                'PadiScan',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.3,
-                                ),
-                              ),
-                              Text(
-                                'Indramayu, Jawa Barat • Luring',
-                                style: TextStyle(color: Colors.white60, fontSize: 10),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppTheme.primaryContainer.withValues(alpha: 0.8),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          children: const [
-                            Icon(Icons.sensors, size: 12, color: Colors.white),
-                            SizedBox(width: 4),
-                            Text(
-                              'AI Siap',
-                              style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                _buildHeader(),
+                Expanded(
+                  child: _isCameraInitialized
+                      ? _buildReadyState()
+                      : _buildCameraFallback(),
                 ),
-                const SizedBox(height: 8),
-
-                // Quality Gate HUD Pill
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.6),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.white10),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      _buildHudItem(Icons.check_circle, 'Fokus: Tajam'),
-                      Container(width: 1, height: 12, color: Colors.white24),
-                      _buildHudItem(Icons.check_circle, 'Cahaya: Cukup'),
-                      Container(width: 1, height: 12, color: Colors.white24),
-                      _buildHudItem(Icons.check_circle, 'Jarak: Pas'),
-                    ],
-                  ),
-                ),
+                if (_isCameraInitialized)
+                  _buildControls()
+                else
+                  _buildFallbackAction(),
               ],
             ),
           ),
-
-          // 3. AI Reticle Animasi Laser Scan
-          const Center(
-            child: AnimatedScannerReticle(
-              size: 260,
-              isScanning: true,
-            ),
-          ),
-
-          // 4. Petunjuk Melayang
-          Positioned(
-            bottom: 125,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.65),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: const Text(
-                  'Arahkan kamera ke helai daun yang bergejala',
-                  style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500),
-                ),
-              ),
-            ),
-          ),
-
-          // 5. Tombol Kontrol Kamera di Bawah
-          Positioned(
-            bottom: 24,
-            left: 0,
-            right: 0,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                // Tombol Galeri
-                IconButton(
-                  icon: const Icon(Icons.photo_library_outlined, color: Colors.white, size: 28),
-                  tooltip: 'Ambil dari Galeri',
-                  onPressed: _pickFromGallery,
-                ),
-
-                // Shutter Button Beranimasi Pulse Ring
-                AnimatedShutterButton(
-                  isProcessing: _isProcessing,
-                  onTap: _capturePhoto,
-                ),
-
-                // Tombol Flashlight
-                IconButton(
-                  icon: Icon(
-                    _isFlashOn ? Icons.flash_on : Icons.flash_off,
-                    color: _isFlashOn ? Colors.amber : Colors.white,
-                    size: 28,
-                  ),
-                  tooltip: 'Lampu Kilat',
-                  onPressed: _toggleFlash,
-                ),
-              ],
-            ),
-          ),
-
-          // 6. Loading Overlay saat analisis
-          if (_isProcessing)
-            Positioned.fill(
-              child: Container(
-                color: Colors.black.withValues(alpha: 0.8),
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: AppTheme.surface,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: const [
-                        CircularProgressIndicator(color: AppTheme.primaryContainer),
-                        SizedBox(height: 16),
-                        Text(
-                          'Menganalisis Citra Daun...',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                        ),
-                        SizedBox(height: 6),
-                        Text(
-                          'Quality Gate • Segmentasi Lesi • CNN',
-                          style: TextStyle(fontSize: 12, color: AppTheme.secondary),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
+          if (_isProcessing) const _ProcessingOverlay(),
         ],
       ),
     );
   }
 
-  Widget _buildHudItem(IconData icon, String label) {
+  Widget _buildPreview() {
+    if (_isCameraInitialized && _cameraController != null) {
+      return CameraPreview(_cameraController!);
+    }
+    return Container(color: AppTheme.night);
+  }
+
+  Widget _buildReadyState() {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const AnimatedScannerReticle(size: 250),
+        const SizedBox(height: 16),
+        const Text(
+          'Isi bingkai dengan satu helai daun',
+          style: TextStyle(
+            fontFamily: AppTheme.fontFamily,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: Colors.white,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          'Jarak 15–20 cm · hindari bayangan tangan',
+          style: TextStyle(
+            fontFamily: AppTheme.fontFamily,
+            fontSize: 10.5,
+            fontWeight: FontWeight.w500,
+            color: Colors.white.withValues(alpha: 0.55),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCameraFallback() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.06),
+                borderRadius: BorderRadius.circular(22),
+                border:
+                    Border.all(color: Colors.white.withValues(alpha: 0.08)),
+              ),
+              child: const Icon(Icons.no_photography_outlined,
+                  size: 32, color: Colors.white54),
+            ),
+            const SizedBox(height: 18),
+            const Text(
+              'Kamera belum aktif',
+              style: TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 7),
+            Text(
+              kIsWeb
+                  ? 'Izinkan akses kamera di browser, atau unggah foto daun '
+                      'dari galeri untuk mencoba alur diagnosis.'
+                  : 'Izinkan akses kamera, atau pilih foto daun dari galeri '
+                      'untuk mencoba alur diagnosis.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                fontSize: 12,
+                height: 1.55,
+                color: Colors.white.withValues(alpha: 0.6),
+              ),
+            ),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                disabledBackgroundColor: Colors.white.withValues(alpha: 0.10),
+                disabledForegroundColor: Colors.white54,
+              ),
+              onPressed: _isInitializingCamera ? null : _initCamera,
+              icon: const Icon(Icons.camera_alt_outlined, size: 18),
+              label: Text(
+                _isInitializingCamera ? 'Mengaktifkan…' : 'Aktifkan kamera',
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFallbackAction() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: Colors.white,
+            minimumSize: const Size(48, 52),
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.22)),
+          ),
+          onPressed: _pickFromGallery,
+          icon: const Icon(Icons.photo_library_outlined, size: 18),
+          label: const Text('Pilih foto dari galeri'),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(12),
+                  border:
+                      Border.all(color: Colors.white.withValues(alpha: 0.10)),
+                ),
+                child: const PadiScanLogo(size: 26),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'PadiScan',
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.2,
+                        color: Colors.white,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      'Pemindai daun padi',
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w500,
+                        color: Colors.white.withValues(alpha: 0.55),
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(999),
+                  border:
+                      Border.all(color: Colors.white.withValues(alpha: 0.10)),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: _isCameraInitialized
+                            ? AppTheme.lime
+                            : Colors.white.withValues(alpha: 0.4),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      _isCameraInitialized ? 'Kamera aktif' : 'Mode galeri',
+                      style: const TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              const Icon(Icons.place_outlined, size: 13, color: AppTheme.lime),
+              const SizedBox(width: 5),
+              Text(
+                'Sawah Blok Jatibarang, Indramayu',
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.white.withValues(alpha: 0.65),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildControls() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+      ),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: const [
+              _GuideItem(icon: Icons.eco_outlined, label: 'Satu daun'),
+              _GuideItem(icon: Icons.center_focus_strong, label: 'Fokus'),
+              _GuideItem(icon: Icons.wb_sunny_outlined, label: 'Cahaya cukup'),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              _RoundAction(
+                icon: Icons.photo_library_outlined,
+                tooltip: 'Ambil dari galeri',
+                onTap: _pickFromGallery,
+              ),
+              AnimatedShutterButton(
+                isProcessing: _isProcessing,
+                onTap: _capturePhoto,
+              ),
+              _RoundAction(
+                icon: _isFlashOn
+                    ? Icons.flash_on_rounded
+                    : Icons.flash_off_rounded,
+                tooltip: 'Lampu kilat',
+                active: _isFlashOn,
+                onTap: _toggleFlash,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PreviewScrims extends StatelessWidget {
+  const _PreviewScrims();
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Column(
+        children: [
+          Container(
+            height: 190,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.black.withValues(alpha: 0.72),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+          ),
+          const Spacer(),
+          Container(
+            height: 250,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.bottomCenter,
+                end: Alignment.topCenter,
+                colors: [
+                  Colors.black.withValues(alpha: 0.82),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GuideItem extends StatelessWidget {
+  const _GuideItem({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, color: AppTheme.primaryLight, size: 14),
-        const SizedBox(width: 4),
+        Icon(icon, size: 15, color: AppTheme.lime),
+        const SizedBox(width: 5),
         Text(
           label,
-          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+          style: TextStyle(
+            fontFamily: AppTheme.fontFamily,
+            fontSize: 10.5,
+            fontWeight: FontWeight.w600,
+            color: Colors.white.withValues(alpha: 0.78),
+          ),
         ),
       ],
+    );
+  }
+}
+
+class _RoundAction extends StatelessWidget {
+  const _RoundAction({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    this.active = false,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: active
+            ? AppTheme.lime.withValues(alpha: 0.18)
+            : Colors.white.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: SizedBox(
+            width: 52,
+            height: 52,
+            child: Icon(
+              icon,
+              size: 23,
+              color: active ? AppTheme.lime : Colors.white,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProcessingOverlay extends StatelessWidget {
+  const _ProcessingOverlay();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Colors.black.withValues(alpha: 0.78),
+      child: Center(
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 28),
+          padding: const EdgeInsets.fromLTRB(22, 24, 22, 22),
+          decoration: BoxDecoration(
+            color: AppTheme.nightSoft,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(
+                width: 34,
+                height: 34,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.6,
+                  color: AppTheme.lime,
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Menganalisis daun',
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Quality gate → segmentasi ExG → klasifikasi CNN',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 11,
+                  height: 1.5,
+                  color: Colors.white.withValues(alpha: 0.6),
+                ),
+              ),
+              const SizedBox(height: 14),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: const LinearProgressIndicator(
+                  minHeight: 4,
+                  backgroundColor: Color(0x33FFFFFF),
+                  color: AppTheme.lime,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -1,5 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Diperlukan untuk memanggil Edge Function rencana penanganan. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:label="PadiScan"
         android:name="${applicationName}"

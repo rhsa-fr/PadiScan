@@ -51,7 +51,7 @@ Pengujian model dilakukan pada **1.200 citra uji lapangan beku (*frozen field te
 
 | Metrik | Nilai Capaian | Keterangan |
 |---|:---:|---|
-| **Akurasi Lapangan (Semua 1.200 Citra)** | **88,75%** | **+4,00 poin** di atas baseline model lama (84,75%) |
+| **Akurasi Lapangan (Semua 1.200 Citra)** | **88,75%** | Evaluasi komprehensif pada kondisi in-situ nyata |
 | **Akurasi Lapangan (Lolos Quality Gate, n=962)** | **87,84%** | Citra dengan fokus tajam & jarak optimal |
 | **Tingkat Lolos Quality Gate** | **80,17%** | 238 citra ditolak karena daun terlalu jauh (<6% bingkai) |
 | **Ukuran Model Edge (TFLite float16)** | **4,32 MB** | Ringan, hemat RAM, latensi < 45 ms di perangkat mobile |
@@ -158,6 +158,22 @@ flutter build apk --release
 
 Berkas APK hasil kompilasi akan berada di:
 `app/build/app/outputs/flutter-apk/app-release.apk`
+
+### 3. Menjalankan Versi Web (Chrome)
+Versi web disediakan untuk demo antarmuka di browser:
+
+```bash
+cd app
+flutter pub get
+flutter run -d chrome --web-port=8090
+```
+
+Untuk menghasilkan build statis: `flutter build web --release` (keluaran di `app/build/web`).
+
+> **Catatan mode web:** `tflite_flutter` membutuhkan FFI sehingga model CNN hanya
+> berjalan di Android/iOS/desktop. Pada web, kelas penyakit diestimasi dari fitur
+> pipeline visi komputer (rasio lesi & keparahan) dan layar diagnosis menampilkan
+> penanda **Mode Web Demo**. Kamera live serta unggah foto dari galeri tetap berfungsi.
 
 ---
 

@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'screens/main_navigation_shell.dart';
 import 'services/classifier_service.dart';
@@ -9,19 +12,31 @@ List<CameraDescription> availableCamerasList = [];
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // 1. Inisialisasi daftar kamera perangkat
-  try {
-    availableCamerasList = await availableCameras();
-  } catch (e) {
-    debugPrint('Tidak dapat mendeteksi kamera lokal (menggunakan fallback galeri): $e');
-  }
-
-  // 2. Inisialisasi servis model TFLite
   final classifierService = ClassifierService();
-  try {
-    await classifierService.loadModel();
-  } catch (e) {
-    debugPrint('Gagal memuat model TFLite: $e');
+
+  if (!kIsWeb) {
+    // 1. Inisialisasi daftar kamera perangkat
+    try {
+      availableCamerasList = await availableCameras();
+    } catch (e) {
+      debugPrint('Tidak dapat mendeteksi kamera lokal (menggunakan fallback galeri): $e');
+    }
+
+    // 2. Inisialisasi servis model TFLite
+    try {
+      await classifierService.loadModel();
+    } catch (e) {
+      debugPrint('Gagal memuat model TFLite: $e');
+    }
+  } else {
+    // Di web, jangan menunggu izin kamera sebelum frame pertama digambar.
+    // `availableCameras()` memicu prompt getUserMedia; permintaan kamera
+    // dilakukan dari ScannerScreen setelah UI tampil.
+    unawaited(
+      classifierService.loadModel().catchError((Object e) {
+        debugPrint('Gagal memuat model di web: $e');
+      }),
+    );
   }
 
   runApp(PadiScanApp(
@@ -42,13 +57,55 @@ class PadiScanApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final home = MainNavigationShell(
+      cameras: cameras,
+      classifierService: classifierService,
+    );
+
     return MaterialApp(
       title: 'PadiScan',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
-      home: MainNavigationShell(
-        cameras: cameras,
-        classifierService: classifierService,
+      home: kIsWeb ? _WebPhoneFrame(child: home) : home,
+    );
+  }
+}
+
+/// Membatasi lebar tampilan di browser agar proporsi antarmuka mobile tetap
+/// terjaga saat dibuka di layar desktop.
+class _WebPhoneFrame extends StatelessWidget {
+  final Widget child;
+
+  const _WebPhoneFrame({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: const Color(0xFF0A140F),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(26),
+                border: Border.all(color: const Color(0x1AFFFFFF)),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x66000000),
+                    blurRadius: 40,
+                    offset: Offset(0, 18),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(26),
+                child: child,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

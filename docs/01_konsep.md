@@ -54,7 +54,9 @@ inti: menemukan daun, memotongnya, dan mengukur lesinya.
 - Deteksi banyak daun dalam satu bingkai.
 - Segmentasi lesi dengan deep learning (U-Net dan sejenisnya).
 - Penentuan dosis, jenis pestisida, atau rekomendasi pengendalian.
+  *(Diperluas 22 Nov 2026: rekomendasi kini disusun LLM — lihat `08_keputusan.md` K5.)*
 - Backend server, basis data, atau akun pengguna.
+  *(Diperluas 22 Nov 2026: satu Edge Function tanpa basis data pengguna — lihat `08_keputusan.md` K5.)*
 - Diagnosis di luar enam kelas tersebut.
 
 ## 1.5 Kontribusi yang Diharapkan

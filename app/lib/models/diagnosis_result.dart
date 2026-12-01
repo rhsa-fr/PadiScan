@@ -1,3 +1,5 @@
+import 'recommendation.dart';
+
 class DiagnosisResult {
   final String id;
   final String imagePath;
@@ -17,6 +19,12 @@ class DiagnosisResult {
   final DateTime timestamp;
   final String plotName;
 
+  /// True bila prediksi berasal dari mode demo web (bukan inferensi TFLite).
+  final bool isSimulated;
+
+  /// Rencana penanganan yang tersimpan agar tidak perlu memanggil LLM lagi.
+  final Recommendation? recommendation;
+
   DiagnosisResult({
     required this.id,
     required this.imagePath,
@@ -35,7 +43,14 @@ class DiagnosisResult {
     this.rejectReason,
     required this.timestamp,
     this.plotName = 'Petak Sawah Utama',
+    this.isSimulated = false,
+    this.recommendation,
   });
+
+  bool get isHealthy {
+    final d = predictedClass.toLowerCase();
+    return d.contains('sehat') || d.contains('healthy');
+  }
 
   String get severityLabel {
     switch (severityScore) {
@@ -52,6 +67,67 @@ class DiagnosisResult {
       default:
         return 'Tingkat $severityScore';
     }
+  }
+
+  String get shortSeverityLabel {
+    switch (severityScore) {
+      case 0:
+        return 'Sehat';
+      case 1:
+        return 'Ringan';
+      case 2:
+        return 'Sedang';
+      case 3:
+        return 'Berat';
+      case 4:
+        return 'Sangat berat';
+      default:
+        return 'Tidak diketahui';
+    }
+  }
+
+  DiagnosisResult copyWith({
+    String? id,
+    String? imagePath,
+    String? overlayImagePath,
+    String? exgImagePath,
+    String? leafMaskImagePath,
+    String? predictedClass,
+    double? confidence,
+    int? severityScore,
+    double? lesionRatio,
+    bool? qualityPassed,
+    bool? isLeaf,
+    double? blurScore,
+    double? brightness,
+    double? leafAreaRatio,
+    String? rejectReason,
+    DateTime? timestamp,
+    String? plotName,
+    bool? isSimulated,
+    Recommendation? recommendation,
+  }) {
+    return DiagnosisResult(
+      id: id ?? this.id,
+      imagePath: imagePath ?? this.imagePath,
+      overlayImagePath: overlayImagePath ?? this.overlayImagePath,
+      exgImagePath: exgImagePath ?? this.exgImagePath,
+      leafMaskImagePath: leafMaskImagePath ?? this.leafMaskImagePath,
+      predictedClass: predictedClass ?? this.predictedClass,
+      confidence: confidence ?? this.confidence,
+      severityScore: severityScore ?? this.severityScore,
+      lesionRatio: lesionRatio ?? this.lesionRatio,
+      qualityPassed: qualityPassed ?? this.qualityPassed,
+      isLeaf: isLeaf ?? this.isLeaf,
+      blurScore: blurScore ?? this.blurScore,
+      brightness: brightness ?? this.brightness,
+      leafAreaRatio: leafAreaRatio ?? this.leafAreaRatio,
+      rejectReason: rejectReason ?? this.rejectReason,
+      timestamp: timestamp ?? this.timestamp,
+      plotName: plotName ?? this.plotName,
+      isSimulated: isSimulated ?? this.isSimulated,
+      recommendation: recommendation ?? this.recommendation,
+    );
   }
 
   Map<String, dynamic> toJson() => {
@@ -72,6 +148,8 @@ class DiagnosisResult {
         'rejectReason': rejectReason,
         'timestamp': timestamp.toIso8601String(),
         'plotName': plotName,
+        'isSimulated': isSimulated,
+        'recommendation': recommendation?.toJson(),
       };
 
   factory DiagnosisResult.fromJson(Map<String, dynamic> json) =>
@@ -93,5 +171,10 @@ class DiagnosisResult {
         rejectReason: json['rejectReason'] as String?,
         timestamp: DateTime.parse(json['timestamp'] as String),
         plotName: json['plotName'] as String? ?? 'Petak Sawah Utama',
+        isSimulated: json['isSimulated'] as bool? ?? false,
+        recommendation: json['recommendation'] is Map<String, dynamic>
+            ? Recommendation.fromJson(
+                json['recommendation'] as Map<String, dynamic>)
+            : null,
       );
 }

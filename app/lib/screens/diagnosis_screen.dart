@@ -1,544 +1,424 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
 import '../models/diagnosis_result.dart';
+import '../services/image_store.dart' show imageExists;
 import '../theme/app_theme.dart';
-import '../widgets/padiscan_logo.dart';
+import '../widgets/stored_image.dart';
+import '../widgets/ui_kit.dart';
 import 'recommendation_screen.dart';
 
 class DiagnosisScreen extends StatefulWidget {
-  final DiagnosisResult result;
-
   const DiagnosisScreen({super.key, required this.result});
+
+  final DiagnosisResult result;
 
   @override
   State<DiagnosisScreen> createState() => _DiagnosisScreenState();
 }
 
 class _DiagnosisScreenState extends State<DiagnosisScreen> {
-  int _selectedStage = 0; // 0: Asli, 1: ExG Klorofil, 2: Mask Daun, 3: Peta Lesi
+  int _selectedStage = 0;
 
-  final List<Map<String, dynamic>> _stages = const [
+  static const List<Map<String, String>> _stages = [
     {
-      'title': 'Foto Asli',
-      'short': '1. Asli',
-      'desc': 'Citra RGB asli masukan kamera tanpa manipulasi.',
-      'formula': 'Input RGB (224×224×3)',
+      'short': 'Asli',
+      'title': 'Foto asli',
+      'desc': 'Citra RGB masukan kamera tanpa manipulasi.',
+      'formula': 'Input 224×224×3',
     },
     {
-      'title': 'Indeks Klorofil (ExG)',
-      'short': '2. ExG',
-      'desc': 'Excess Green menonjolkan jaringan klorofil dan meredam latar tanah/air.',
-      'formula': 'ExG = (2G - R - B) / (R + G + B)',
+      'short': 'ExG',
+      'title': 'Indeks klorofil',
+      'desc': 'Excess Green menonjolkan jaringan daun dan meredam latar.',
+      'formula': 'ExG = (2G − R − B) / (R + G + B)',
     },
     {
-      'title': 'Mask Daun (Otsu)',
-      'short': '3. Mask Daun',
-      'desc': 'Segmentasi biner ambang batas Otsu dan penutupan morfologi (closing r=6).',
-      'formula': 'Otsu Binarization + Morph Close',
+      'short': 'Mask',
+      'title': 'Masker daun',
+      'desc': 'Segmentasi Otsu dan penutupan morfologi untuk memisahkan daun.',
+      'formula': 'Otsu + close r=6',
     },
     {
-      'title': 'Peta Lesi (CIELab)',
-      'short': '4. Peta Lesi',
-      'desc': 'Deteksi bercak nekrosis cokelat (CIELab a* > 4.0) dan klorosis hawar.',
-      'formula': 'CIELab a* > 4.0 ∪ Klorosis',
+      'short': 'Lesi',
+      'title': 'Peta lesi',
+      'desc': 'Bercak nekrosis dan klorosis dipetakan pada area daun.',
+      'formula': 'CIELab a* > 4.0',
     },
   ];
 
-  String _getStageImagePath(DiagnosisResult res, int stage) {
-    if (stage == 1 && res.exgImagePath != null && File(res.exgImagePath!).existsSync()) {
+  String _stageImage(DiagnosisResult res, int stage) {
+    if (stage == 1 && imageExists(res.exgImagePath)) {
       return res.exgImagePath!;
     }
-    if (stage == 2 && res.leafMaskImagePath != null && File(res.leafMaskImagePath!).existsSync()) {
+    if (stage == 2 && imageExists(res.leafMaskImagePath)) {
       return res.leafMaskImagePath!;
     }
-    if (stage == 3 && res.overlayImagePath != null && File(res.overlayImagePath!).existsSync()) {
+    if (stage == 3 && imageExists(res.overlayImagePath)) {
       return res.overlayImagePath!;
     }
     return res.imagePath;
   }
 
-  Color _getDiseaseColor(String disease) {
-    final d = disease.toLowerCase();
-    if (d.contains('sehat') || d.contains('healthy')) {
-      return AppTheme.primaryContainer;
-    } else if (d.contains('blas') || d.contains('blast')) {
-      return const Color(0xFFC2410C); // burnt orange
-    } else if (d.contains('kresek') || d.contains('blight') || d.contains('hawar daun bakteri')) {
-      return const Color(0xFFB91C1C); // red
-    } else {
-      return const Color(0xFFB45309); // amber
-    }
+  Color _diseaseColor(DiagnosisResult res) {
+    if (res.isHealthy) return AppTheme.primary;
+    return severityColor(res.severityScore);
   }
 
-  String _getLatinName(String disease) {
+  String _latinName(String disease) {
     final d = disease.toLowerCase();
     if (d.contains('blas') || d.contains('blast')) {
       return 'Pyricularia oryzae';
-    } else if (d.contains('bercak') || d.contains('brown')) {
-      return 'Bipolaris oryzae';
-    } else if (d.contains('kresek') || d.contains('hawar daun bakteri') || (d.contains('blight') && d.contains('bacterial'))) {
-      return 'Xanthomonas oryzae pv. oryzae';
-    } else if (d.contains('sehat') || d.contains('healthy')) {
-      return 'Tanaman Sehat Bebas Gejala';
-    } else if (d.contains('bergaris') || d.contains('scald')) {
-      return 'Microdochium oryzae';
-    } else if (d.contains('pelepah') || d.contains('sheath')) {
-      return 'Rhizoctonia solani';
-    } else {
-      return 'Patogen Daun Padi';
     }
+    if (d.contains('bercak') || d.contains('brown')) {
+      return 'Bipolaris oryzae';
+    }
+    if (d.contains('kresek') ||
+        d.contains('hawar daun bakteri') ||
+        (d.contains('blight') && d.contains('bacterial'))) {
+      return 'Xanthomonas oryzae pv. oryzae';
+    }
+    if (d.contains('sehat') || d.contains('healthy')) {
+      return 'Oryza sativa — tanpa gejala';
+    }
+    if (d.contains('bergaris') || d.contains('scald')) {
+      return 'Microdochium oryzae';
+    }
+    if (d.contains('pelepah') || d.contains('sheath')) {
+      return 'Rhizoctonia solani';
+    }
+    return 'Patogen daun padi';
+  }
+
+  Future<void> _share() async {
+    final res = widget.result;
+    final text = [
+      'PADI SCAN — HASIL PEMINDAIAN',
+      '${res.predictedClass} (${_latinName(res.predictedClass)})',
+      'Keyakinan model: ${(res.confidence * 100).toStringAsFixed(1)}%',
+      'Keparahan: ${res.severityLabel}',
+      'Luas lesi: ${(res.lesionRatio * 100).toStringAsFixed(2)}% dari luas daun',
+      'Petak: ${res.plotName}',
+      'Waktu: ${res.timestamp}',
+      if (res.isSimulated)
+        'Catatan: prediksi mode web demo, bukan inferensi CNN.',
+    ].join('\n');
+
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Ringkasan hasil disalin')),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final res = widget.result;
-    final diseaseColor = _getDiseaseColor(res.predictedClass);
+    final stage = _stages[_selectedStage];
+    final diseaseColor = _diseaseColor(res);
 
     return Scaffold(
       appBar: AppBar(
-        title: Row(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const PadiScanLogo(size: 24),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Hasil Diagnosis', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                Text(
-                  'ID #${res.id.substring(0, res.id.length > 8 ? 8 : res.id.length)} • ${res.plotName}',
-                  style: const TextStyle(fontSize: 12, color: AppTheme.secondary),
-                ),
-              ],
+            const Text('Laporan Pemindaian'),
+            Text(
+              '#${res.id.substring(0, res.id.length > 8 ? 8 : res.id.length)} • ${res.plotName}',
+              style: AppTheme.caption,
+              overflow: TextOverflow.ellipsis,
             ),
           ],
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.share_outlined),
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Laporan siap dibagikan')),
-              );
-            },
+            tooltip: 'Salin ringkasan',
+            icon: const Icon(Icons.ios_share_outlined),
+            onPressed: _share,
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Peringatan Objek Bukan Daun
-            if (!res.isLeaf)
-              Container(
-                margin: const EdgeInsets.only(bottom: 12),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEF2F2),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFFECACA)),
-                ),
-                child: Row(
-                  children: const [
-                    Icon(Icons.warning_amber_rounded, color: Color(0xFFDC2626), size: 24),
-                    SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Peringatan: Citra tidak terdeteksi sebagai daun padi asli. Hasil prediksi ini mungkin tidak akurat.',
-                        style: TextStyle(
-                          color: Color(0xFF991B1B),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-            // 1. Tampilan Gambar dengan Switcher 4 Tahap Visi Komputer
-            ClipRRect(
-              borderRadius: BorderRadius.circular(16),
+      body: SafeArea(
+        top: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: Container(
+              height: 268,
+              color: AppTheme.night,
               child: Stack(
-                alignment: Alignment.bottomCenter,
+                fit: StackFit.expand,
                 children: [
-                  Container(
-                    height: 270,
-                    width: double.infinity,
-                    color: Colors.black,
-                    child: Image.file(
-                      File(_getStageImagePath(res, _selectedStage)),
-                      fit: BoxFit.contain,
-                    ),
+                  StoredImage(
+                    reference: _stageImage(res, _selectedStage),
+                    fit: BoxFit.contain,
                   ),
-                  // Stage Switcher Chips Bar di bawah gambar
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.bottomCenter,
-                        end: Alignment.topCenter,
-                        colors: [
-                          Colors.black.withValues(alpha: 0.85),
-                          Colors.transparent,
-                        ],
-                      ),
-                    ),
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: List.generate(_stages.length, (idx) {
-                          final isSelected = _selectedStage == idx;
-                          final stage = _stages[idx];
-                          return Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 3),
-                            child: GestureDetector(
-                              onTap: () => setState(() => _selectedStage = idx),
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 150),
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: isSelected
-                                      ? AppTheme.primaryContainer
-                                      : Colors.black.withValues(alpha: 0.6),
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: isSelected
-                                        ? const Color(0xFF4ADE80)
-                                        : Colors.white24,
-                                    width: isSelected ? 1.5 : 0.8,
-                                  ),
-                                ),
-                                child: Text(
-                                  stage['short'] as String,
-                                  style: TextStyle(
-                                    color: isSelected ? Colors.white : Colors.white70,
-                                    fontSize: 11,
-                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          );
-                        }),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 8),
-
-            // Keterangan Tahap Pengolahan Citra Digital Terpilih
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: AppTheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: AppTheme.primaryContainer.withValues(alpha: 0.12),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(
-                      '${_selectedStage + 1}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: AppTheme.primaryContainer,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              _stages[_selectedStage]['title'] as String,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
-                                color: AppTheme.onSurface,
-                              ),
-                            ),
-                            Text(
-                              _stages[_selectedStage]['formula'] as String,
-                              style: const TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: AppTheme.secondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _stages[_selectedStage]['desc'] as String,
-                          style: const TextStyle(fontSize: 11, color: AppTheme.secondary, height: 1.3),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 14),
-
-            // 2. Kartu Nama Penyakit & Tingkat Keyakinan
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                res.predictedClass,
-                                style: TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w800,
-                                  color: diseaseColor,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                _getLatinName(res.predictedClass),
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontStyle: FontStyle.italic,
-                                  color: AppTheme.secondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        TweenAnimationBuilder<double>(
-                          tween: Tween<double>(begin: 0.0, end: res.confidence),
-                          duration: const Duration(milliseconds: 1000),
-                          curve: Curves.easeOutCubic,
-                          builder: (context, value, _) {
-                            return Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: diseaseColor.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                '${(value * 100).toStringAsFixed(1)}%',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold,
-                                  color: diseaseColor,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 12),
-                    const Divider(height: 1, color: Color(0xFFE2E8F0)),
-                    const SizedBox(height: 12),
-
-                    // Quality Gate Status Pill
-                    Row(
-                      children: [
-                        Icon(
-                          res.qualityPassed ? Icons.verified : Icons.warning_amber_rounded,
-                          size: 18,
-                          color: res.qualityPassed ? AppTheme.primaryContainer : AppTheme.warning,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            res.qualityPassed
-                                ? 'Quality Gate Lolos: Citra tajam & pencahayaan optimal'
-                                : 'Peringatan: ${res.rejectReason ?? "Kualitas citra rendah"}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: res.qualityPassed ? AppTheme.primaryContainer : AppTheme.warning,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 14),
-
-            // 3. Kartu Tingkat Keparahan Lesi (0 - 4)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Tingkat Keparahan Lesi',
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: _getSeverityColor(res.severityScore).withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            res.severityLabel,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: _getSeverityColor(res.severityScore),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-
-                    // 5-Segment Bar dengan Animasi Pengisian
-                    TweenAnimationBuilder<double>(
-                      tween: Tween<double>(begin: 0.0, end: res.severityScore.toDouble()),
-                      duration: const Duration(milliseconds: 1200),
-                      curve: Curves.easeOutBack,
-                      builder: (context, animValue, _) {
-                        return Row(
-                          children: List.generate(5, (index) {
-                            final isActive = index <= animValue.round() && animValue > 0.05;
-                            return Expanded(
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 300),
-                                height: 8,
-                                margin: EdgeInsets.only(right: index < 4 ? 4 : 0),
-                                decoration: BoxDecoration(
-                                  color: isActive
-                                      ? _getSeverityColor(res.severityScore)
-                                      : const Color(0xFFE2E8F0),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                              ),
-                            );
-                          }),
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 8),
-
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: const [
-                        Text('0: Sehat', style: TextStyle(fontSize: 10, color: AppTheme.secondary)),
-                        Text('1: ≤5%', style: TextStyle(fontSize: 10, color: AppTheme.secondary)),
-                        Text('2: 5-15%', style: TextStyle(fontSize: 10, color: AppTheme.secondary)),
-                        Text('3: 15-30%', style: TextStyle(fontSize: 10, color: AppTheme.secondary)),
-                        Text('4: >30%', style: TextStyle(fontSize: 10, color: AppTheme.secondary)),
-                      ],
-                    ),
-
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.all(10),
+                  Positioned(
+                    left: 12,
+                    top: 12,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 5),
                       decoration: BoxDecoration(
-                        color: AppTheme.surfaceContainer,
+                        color: AppTheme.night.withValues(alpha: 0.72),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text('Rasio Luas Lesi:', style: TextStyle(fontSize: 13)),
-                          Text(
-                            '${(res.lesionRatio * 100).toStringAsFixed(2)}% luas daun',
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-                          ),
-                        ],
+                      child: Text(
+                        '${_selectedStage + 1}/${_stages.length} · ${stage['title']}',
+                        style: const TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
                       ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          _StageTabs(
+            selected: _selectedStage,
+            onSelected: (index) => setState(() => _selectedStage = index),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(stage['desc']!, style: AppTheme.caption),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                stage['formula']!,
+                style: AppTheme.label.copyWith(
+                  color: AppTheme.primary,
+                  letterSpacing: 0.2,
+                ),
+              ),
+            ],
+          ),
+
+          if (res.isSimulated) ...[
+            const SizedBox(height: 14),
+            const NoteStrip(
+              tone: NoteTone.info,
+              icon: Icons.memory_outlined,
+              text:
+                  'Mode web demo: browser tidak dapat menjalankan TFLite, jadi '
+                  'kelas diperkirakan dari fitur CV. Akurasi model hanya berlaku '
+                  'di aplikasi Android.',
+            ),
+          ],
+          if (!res.isLeaf) ...[
+            const SizedBox(height: 12),
+            const NoteStrip(
+              tone: NoteTone.danger,
+              icon: Icons.warning_amber_rounded,
+              text:
+                  'Objek pada foto tidak terverifikasi sebagai daun padi. '
+                  'Anggap hasil ini sementara dan pindai ulang.',
+            ),
+          ],
+          if (!res.qualityPassed) ...[
+            const SizedBox(height: 12),
+            NoteStrip(
+              tone: NoteTone.warning,
+              icon: Icons.blur_on_rounded,
+              text: 'Kualitas citra rendah: '
+                  '${res.rejectReason ?? "fokus atau pencahayaan belum optimal."}',
+            ),
+          ],
+
+          const SizedBox(height: 22),
+          Text(
+            res.predictedClass,
+            style: AppTheme.display.copyWith(color: diseaseColor),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            _latinName(res.predictedClass),
+            style: AppTheme.caption.copyWith(
+              fontStyle: FontStyle.italic,
+              fontSize: 12.5,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Text('Keyakinan model', style: AppTheme.caption),
+              const Spacer(),
+              Text(
+                '${(res.confidence * 100).toStringAsFixed(1)}%',
+                style: AppTheme.bodyStrong.copyWith(color: diseaseColor),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: res.confidence),
+              duration: const Duration(milliseconds: 800),
+              curve: Curves.easeOutCubic,
+              builder: (context, value, _) => LinearProgressIndicator(
+                value: value,
+                minHeight: 5,
+                backgroundColor: AppTheme.line,
+                color: diseaseColor,
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 24),
+          const SectionTitle(
+            title: 'Kondisi daun',
+            meta: 'Diukur dari segmentasi lesi, bukan perkiraan',
+          ),
+          const SizedBox(height: 10),
+          FieldCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text('Tingkat keparahan', style: AppTheme.bodyStrong),
+                    const Spacer(),
+                    Pill(
+                      label: res.shortSeverityLabel,
+                      foreground: severityColor(res.severityScore),
+                      background:
+                          severityColor(res.severityScore).withValues(alpha: 0.10),
                     ),
                   ],
                 ),
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            // 4. Tombol Aksi
-            if (!res.predictedClass.toLowerCase().contains('healthy') &&
-                !res.predictedClass.toLowerCase().contains('sehat'))
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  icon: const Icon(Icons.medical_services_outlined, size: 20),
-                  label: const Text('Lihat Rekomendasi Pengendalian'),
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => RecommendationScreen(result: res),
-                      ),
-                    );
-                  },
+                const SizedBox(height: 10),
+                SeverityMeter(score: res.severityScore, showScale: true),
+                const SizedBox(height: 4),
+                const Hairline(),
+                InfoRow(
+                  label: 'Luas lesi',
+                  value:
+                      '${(res.lesionRatio * 100).toStringAsFixed(2)}% daun',
+                  icon: Icons.blur_circular_outlined,
                 ),
-              ),
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                const Hairline(),
+                InfoRow(
+                  label: 'Area daun dalam bingkai',
+                  value:
+                      '${(res.leafAreaRatio * 100).toStringAsFixed(1)}%',
+                  icon: Icons.crop_free_rounded,
                 ),
-                child: const Text('Kembali ke Pemindai'),
-                onPressed: () => Navigator.pop(context),
-              ),
+                const Hairline(),
+                InfoRow(
+                  label: 'Quality gate',
+                  value: res.qualityPassed ? 'Lolos' : 'Perlu ulang',
+                  valueColor: res.qualityPassed
+                      ? AppTheme.primary
+                      : AppTheme.ochre,
+                  icon: Icons.straighten_rounded,
+                ),
+                const Hairline(),
+                InfoRow(
+                  label: 'Kecocokan daun',
+                  value: res.isLeaf ? 'Terverifikasi' : 'Tidak yakin',
+                  valueColor:
+                      res.isLeaf ? AppTheme.primary : AppTheme.clay,
+                  icon: Icons.eco_outlined,
+                ),
+              ],
             ),
-            const SizedBox(height: 20),
+          ),
+
+          const SizedBox(height: 24),
+          FilledButton.icon(
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => RecommendationScreen(result: res),
+                ),
+              );
+            },
+            icon: const Icon(Icons.auto_awesome, size: 18),
+            label: Text(
+              res.isHealthy
+                  ? 'Lihat panduan perawatan'
+                  : 'Susun rencana penanganan',
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            res.recommendation != null
+                ? 'Rencana terakhir tersimpan. Buka untuk melihat atau menyusun ulang.'
+                : 'AI menyusun langkah dari foto, tingkat keparahan, dan luas lesi. '
+                    'Butuh koneksi internet.',
+            textAlign: TextAlign.center,
+            style: AppTheme.caption.copyWith(fontSize: 10.5),
+          ),
+          const SizedBox(height: 14),
+          OutlinedButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Kembali ke pemindai'),
+          ),
           ],
         ),
       ),
     );
   }
+}
 
-  Color _getSeverityColor(int score) {
-    switch (score) {
-      case 0:
-        return AppTheme.primaryContainer;
-      case 1:
-        return const Color(0xFFEAB308); // yellow
-      case 2:
-        return const Color(0xFFF97316); // orange
-      case 3:
-        return const Color(0xFFEA580C); // dark orange
-      case 4:
-        return const Color(0xFFDC2626); // red
-      default:
-        return AppTheme.secondary;
-    }
+class _StageTabs extends StatelessWidget {
+  const _StageTabs({required this.selected, required this.onSelected});
+
+  final int selected;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.line),
+      ),
+      child: Row(
+        children: List.generate(_DiagnosisScreenState._stages.length, (index) {
+          final active = index == selected;
+          return Expanded(
+            child: GestureDetector(
+              onTap: () => onSelected(index),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                padding: const EdgeInsets.symmetric(vertical: 9),
+                decoration: BoxDecoration(
+                  color: active ? AppTheme.card : Colors.transparent,
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(
+                    color: active ? AppTheme.line : Colors.transparent,
+                  ),
+                ),
+                child: Text(
+                  _DiagnosisScreenState._stages[index]['short']!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 11.5,
+                    fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                    color: active ? AppTheme.onSurface : AppTheme.secondary,
+                  ),
+                ),
+              ),
+            ),
+          );
+        }),
+      ),
+    );
   }
 }

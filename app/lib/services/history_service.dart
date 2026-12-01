@@ -1,13 +1,17 @@
 import 'dart:convert';
-import 'dart:io';
+
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/diagnosis_result.dart';
+import 'image_store.dart' as image_store;
 
 class HistoryService {
   static const String _key = 'padiscan_history_items';
   static final ValueNotifier<int> historyNotifier = ValueNotifier<int>(0);
+
+  /// Web menyimpan citra sebagai data URL di localStorage, sehingga riwayat
+  /// dibatasi lebih ketat agar kuota penyimpanan browser tidak terlampaui.
+  static int get _maxItems => kIsWeb ? 8 : 100;
 
   static Future<List<DiagnosisResult>> getHistory() async {
     try {
@@ -27,11 +31,11 @@ class HistoryService {
     try {
       final prefs = await SharedPreferences.getInstance();
       final history = await getHistory();
-      
-      // Batasi maksimal 100 riwayat tersimpan
+
+      // Batasi jumlah riwayat tersimpan (lebih ketat pada web).
       history.removeWhere((item) => item.id == result.id);
       history.insert(0, result);
-      if (history.length > 100) {
+      if (history.length > _maxItems) {
         history.removeLast();
       }
 
@@ -47,9 +51,21 @@ class HistoryService {
     try {
       final prefs = await SharedPreferences.getInstance();
       final history = await getHistory();
+      DiagnosisResult? removed;
+      for (final item in history) {
+        if (item.id == id) {
+          removed = item;
+          break;
+        }
+      }
       history.removeWhere((item) => item.id == id);
       final rawList = history.map((item) => jsonEncode(item.toJson())).toList();
       await prefs.setStringList(_key, rawList);
+
+      if (removed != null) {
+        await _deleteImages(removed);
+      }
+
       historyNotifier.value++;
     } catch (e) {
       debugPrint('HistoryService deleteResult error: $e');
@@ -58,24 +74,26 @@ class HistoryService {
 
   static Future<void> clearAll() async {
     final prefs = await SharedPreferences.getInstance();
+    final history = await getHistory();
     await prefs.remove(_key);
+
+    for (final item in history) {
+      await _deleteImages(item);
+    }
+
     historyNotifier.value++;
   }
 
-  /// Salin berkas gambar sementara ke direktori permanen aplikasi
-  static Future<String> persistImage(String tempPath, String fileName) async {
-    try {
-      final appDir = await getApplicationDocumentsDirectory();
-      final imagesDir = Directory('${appDir.path}/scans');
-      if (!await imagesDir.exists()) {
-        await imagesDir.create(recursive: true);
-      }
-      final targetPath = '${imagesDir.path}/$fileName';
-      await File(tempPath).copy(targetPath);
-      return targetPath;
-    } catch (e) {
-      debugPrint('HistoryService persistImage error: $e');
-      return tempPath;
-    }
+  /// Menyimpan byte citra (asli maupun tahapan CV) ke penyimpanan platform.
+  /// Mengembalikan path berkas (native) atau data URL (web).
+  static Future<String> persistImage(Uint8List bytes, String fileName) {
+    return image_store.persistImageBytes(bytes, fileName);
+  }
+
+  static Future<void> _deleteImages(DiagnosisResult result) async {
+    await image_store.deleteImage(result.imagePath);
+    await image_store.deleteImage(result.overlayImagePath);
+    await image_store.deleteImage(result.exgImagePath);
+    await image_store.deleteImage(result.leafMaskImagePath);
   }
 }

@@ -1,20 +1,32 @@
 # 02 — Pipeline Pengolahan Citra
 
-Semua tahap di bawah ini adalah pengolahan citra klasik (OpenCV), tanpa deep learning. CNN baru
-masuk setelah tahap 7.
+Sistem PadiScan menggunakan **Dual-Branch Architecture** (jalur CV klasik dan jalur CNN berjalan paralel dan difusikan di akhir). Pengujian empiris membuktikan bahwa mengalirkan hasil crop/letterbox ber-padding langsung ke CNN menyebabkan akurasi lapangan jatuh dari 88.75% ke 30.00%.
 
 ```
-foto asli
- 1. white balance (gray-world)
- 2. indeks vegetasi ExG = 2G − R − B
- 3. Otsu pada ExG  →  mask kotor
- 4. morfologi: opening lalu closing
- 5. kontur terbesar  →  bounding box ROI (+margin)
- 6. Lab kanal a*  →  kandidat lesi
- 7. filter bentuk & luas lesi
- 8. crop ROI → letterbox 224×224
- 9. quality gate (blur, cahaya, rasio daun)
-10. CNN → kelas penyakit + skor keparahan
+               [ Citra Mentah Kamera ]
+                          │
+       ┌──────────────────┴──────────────────┐
+       ▼                                     ▼
+[ JALUR CV KLASIK (BERTAHAP) ]        [ JALUR CNN ]
+  1. white_balance_gray_world           1. Bilinear resize 224×224
+       │                                2. Rescaling [−1, 1]
+  2. excess_green_exg                   3. MobileNetV2 (53 layer PCD)
+       │                                       │
+  3. segment_leaf_otsu_morph                   ▼
+       │                               [ Prediksi 6 Kelas ]
+  4. detect_lesion_lab                  (misal: Blas Daun 94%)
+       │
+  5. compute_severity (SES 0–4)
+  6. check_quality_gate (blur/light/dist)
+       │
+       ▼
+ [ Skor Keparahan & Validasi ]
+       │                                     │
+       └──────────────────┬──────────────────┘
+                          ▼
+             [ FUSI KEPUTUSAN AKHIR ]
+    - Gate lolos? Jika gagal → Tolak foto.
+    - Gabungan: "Blas Daun - Keparahan Tingkat 2 (12.4%)"
 ```
 
 ## 2.1 White Balance (Gray-World)

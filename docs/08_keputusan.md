@@ -63,3 +63,30 @@ Setelah dijawab, pindahkan ke tabel di bawah agar jadi catatan resmi proyek.
 | Penskalaan citra | letterbox | stretch dan center-crop menurunkan akurasi |
 | Augmentasi warna | hanya kecerahan & kontras | jitter hue/saturasi menghapus sinyal label |
 | Arsitektur | MobileNetV2 + TFLite float16 | 8,51 MB, paritas 100% pada proyek sebelumnya |
+| Rekomendasi penanganan | LLM via Edge Function, bukan `if/else` di app | diminta pemilik proyek; konten bisa menyesuaikan konteks foto |
+| Penyimpanan API key LLM | Supabase Secrets di server | key tidak boleh ikut ter-build ke APK/web |
+| Fallback rekomendasi | Panduan offline berlabel `PANDUAN OFFLINE` | aplikasi tetap berguna tanpa internet / sebelum key diisi |
+
+## K5 — Rekomendasi penanganan disusun LLM (perluasan lingkup)
+
+**Tanggal:** 22 November 2026
+**Keputusan:** rekomendasi pengendalian tidak lagi didefinisikan sebagai `if/else`
+di kode aplikasi. Aplikasi memanggil Supabase Edge Function `recommend`, yang
+meneruskan permintaan ke provider LLM berformat OpenAI-compatible dan
+mengembalikan JSON tervalidasi.
+
+**Konsekuensi:**
+
+- `01_konsep.md` bagian "Tidak termasuk" untuk rekomendasi pengendalian dan
+  backend server **tidak lagi berlaku**. Lingkup bertambah: satu Edge Function
+  tanpa basis data pengguna.
+- Foto tidak dikirim ke provider. Hanya kelas, confidence, skor keparahan,
+  rasio lesi, dan nama petak.
+- Bila server belum dikonfigurasi atau offline, aplikasi menampilkan panduan
+  dasar yang diberi label jelas, bukan hasil AI.
+- API key provider hanya berada di Supabase Secrets. Publishable key Supabase
+  di aplikasi aman dipublikasikan.
+- Batasan yang tersisa: belum ada rate limit per pengguna dan belum ada cache
+  server. Untuk produksi, tambahkan rate limit sebelum membuka akses publik.
+
+Detail teknis: `09_rekomendasi_ai.md`.
