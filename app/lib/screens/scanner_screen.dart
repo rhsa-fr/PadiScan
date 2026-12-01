@@ -425,12 +425,12 @@ class _ScannerScreenState extends State<ScannerScreen>
                 Expanded(
                   child: _isCameraInitialized
                       ? _buildReadyState()
-                      : _buildCameraFallback(),
+                      : _buildFallbackBody(),
                 ),
-                if (_isCameraInitialized)
-                  _buildControls()
-                else
-                  _buildFallbackAction(),
+                // Aksi cadangan ikut menggulir di dalam badan layar; tidak
+                // lagi ditambatkan ke dasar layar agar tidak menyisakan
+                // jurang gelap di antara kartu dan tombol.
+                if (_isCameraInitialized) _buildControls(),
               ],
             ),
           ),
@@ -444,7 +444,12 @@ class _ScannerScreenState extends State<ScannerScreen>
     if (_isCameraInitialized && _cameraController != null) {
       return CameraPreview(_cameraController!);
     }
-    return Container(color: AppTheme.night);
+    // Tanpa gambar kamera, bidang gelap diberi kontur tipis agar tidak
+    // terbaca sebagai area kosong yang belum selesai.
+    return Container(
+      color: AppTheme.night,
+      child: const ContourPattern(color: Colors.white, opacity: 0.05),
+    );
   }
 
   Widget _buildReadyState() {
@@ -504,105 +509,297 @@ class _ScannerScreenState extends State<ScannerScreen>
     );
   }
 
-  Widget _buildCameraFallback() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            IconBadge(
-              icon: Icons.no_photography_rounded,
-              color: Colors.white.withValues(alpha: 0.72),
-              background: Colors.white.withValues(alpha: 0.06),
-              size: 72,
-              iconSize: 32,
-              radius: AppTheme.radiusLg,
+  /// Isi layar saat kamera belum aktif. Petunjuk tetap di atas, lalu tiga
+  /// kartu kertas berisi hal yang benar-benar dilakukan aplikasi, supaya
+  /// bidang gelap tidak lagi terbaca sebagai layar kosong. Semuanya digulir
+  /// agar layar pendek tidak memotong kartu terbawah.
+  Widget _buildFallbackBody() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Bidang kamera pengganti hanya perlu terasa seperti pratinjau, bukan
+        // menampung sisa tinggi layar; kunci 180–200 px agar kartu informasi
+        // menyusul tanpa jurang kosong di atas tombol.
+        final placeholderHeight = (constraints.maxHeight * 0.24)
+            .clamp(180.0, 200.0)
+            .toDouble();
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildCameraFallback(placeholderHeight),
+              const SizedBox(height: AppTheme.space12),
+              _buildScanSteps(),
+              const SizedBox(height: AppTheme.space12),
+              _buildAssessedCard(),
+              const SizedBox(height: AppTheme.space12),
+              _buildCapabilityCard(),
+              const SizedBox(height: AppTheme.space16),
+              _buildFallbackAction(),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildCameraFallback(double placeholderHeight) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+      child: Column(
+        children: [
+          // Bingkai tipis menandai bidang ini sebagai slot pratinjau kamera,
+          // bukan area kosong yang belum selesai.
+          Container(
+            width: double.infinity,
+            height: placeholderHeight,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.08),
+              ),
             ),
-            const SizedBox(height: 18),
-            const Text(
-              'Kamera belum aktif',
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconBadge(
+                  icon: Icons.no_photography_rounded,
+                  color: Colors.white.withValues(alpha: 0.72),
+                  background: Colors.white.withValues(alpha: 0.06),
+                  size: 64,
+                  iconSize: 30,
+                  radius: AppTheme.radiusLg,
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Kamera belum aktif',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 7),
+          if (_cameraError == null)
+            Text(
+              kIsWeb
+                  ? 'Izinkan akses kamera di browser, atau unggah foto daun '
+                      'dari galeri untuk mencoba alur diagnosis.'
+                  : 'Izinkan akses kamera, atau pilih foto daun dari galeri '
+                      'untuk mencoba alur diagnosis.',
+              textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: AppTheme.fontFamily,
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
+                fontSize: 12.5,
+                height: 1.55,
+                color: Colors.white.withValues(alpha: 0.6),
               ),
             ),
-            const SizedBox(height: 7),
-            if (_cameraError == null)
-              Text(
-                kIsWeb
-                    ? 'Izinkan akses kamera di browser, atau unggah foto daun '
-                        'dari galeri untuk mencoba alur diagnosis.'
-                    : 'Izinkan akses kamera, atau pilih foto daun dari galeri '
-                        'untuk mencoba alur diagnosis.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 12.5,
-                  height: 1.55,
-                  color: Colors.white.withValues(alpha: 0.6),
+          if (_cameraError != null) ...[
+            NoteStrip(
+              tone: NoteTone.warning,
+              icon: Icons.no_photography_rounded,
+              text: _cameraError!,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// Tiga syarat foto yang layak dipindai, sejajar dengan petunjuk di panel
+  /// kamera aktif agar bahasa panduannya tetap satu.
+  Widget _buildScanSteps() {
+    return FieldCard(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionTitle(title: 'Sebelum memindai'),
+          const SizedBox(height: AppTheme.space12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final step in const [
+                (Icons.eco_rounded, 'Satu daun'),
+                (Icons.wb_sunny_rounded, 'Cahaya cukup'),
+                (Icons.center_focus_strong_rounded, 'Fokus lesi'),
+              ])
+                Expanded(
+                  child: Column(
+                    children: [
+                      IconBadge(
+                        icon: step.$1,
+                        color: AppTheme.primary,
+                        background: AppTheme.primaryFixed,
+                        size: 34,
+                        iconSize: 18,
+                        radius: AppTheme.radiusSm,
+                      ),
+                      const SizedBox(height: 7),
+                      Text(
+                        step.$2,
+                        textAlign: TextAlign.center,
+                        style: AppTheme.caption.copyWith(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Tiga keluaran tiap pindaian, ditulis apa adanya tanpa angka contoh.
+  /// Penjelasan pendek turun jadi keterangan di bawah label, bukan nilai
+  /// sejajar kanan yang terbaca seperti angka terukur.
+  Widget _buildAssessedCard() {
+    return const FieldCard(
+      padding: EdgeInsets.fromLTRB(16, 16, 16, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionTitle(title: 'Yang dinilai aplikasi'),
+          SizedBox(height: AppTheme.space8),
+          _AssessedRow(
+            icon: Icons.local_florist_rounded,
+            label: 'Kelas penyakit',
+            caption: '6 kemungkinan + keyakinan',
+          ),
+          Hairline(),
+          _AssessedRow(
+            icon: Icons.water_drop_rounded,
+            label: 'Luas lesi',
+            caption: 'persentase jaringan bergejala',
+          ),
+          Hairline(),
+          _AssessedRow(
+            icon: Icons.center_focus_strong_rounded,
+            label: 'Kualitas foto',
+            caption: 'ketajaman dan cahaya',
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Kemampuan yang memang berjalan di perangkat, bukan janji pemasaran.
+  Widget _buildCapabilityCard() {
+    return const FieldCard(
+      padding: EdgeInsets.fromLTRB(16, 16, 16, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionTitle(title: 'Kemampuan'),
+          SizedBox(height: AppTheme.space12),
+          Wrap(
+            spacing: AppTheme.space8,
+            runSpacing: AppTheme.space8,
+            children: [
+              Pill(
+                label: 'Offline',
+                icon: Icons.wifi_off_rounded,
+                foreground: AppTheme.primary,
+                background: AppTheme.primaryFixed,
               ),
-            if (_cameraError != null) ...[
-              const SizedBox(height: 16),
-              NoteStrip(
-                tone: NoteTone.warning,
-                icon: Icons.no_photography_rounded,
-                text: _cameraError!,
+              Pill(
+                label: '6 kelas',
+                icon: Icons.local_florist_rounded,
+                foreground: AppTheme.onSurfaceVariant,
+                background: AppTheme.surfaceContainer,
+              ),
+              Pill(
+                label: 'TFLite 4,3 MB',
+                icon: Icons.memory_rounded,
+                foreground: AppTheme.onSurfaceVariant,
+                background: AppTheme.surfaceContainer,
               ),
             ],
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
   /// Dua aksi cadangan saat kamera belum aktif: galeri dulu sebagai jalan
-  /// keluar, lalu menyalakan kamera sebagai aksi utama.
+  /// keluar, lalu menyalakan kamera sebagai aksi utama. Keduanya kapsul
+  /// selebar isinya sendiri; bila ruang tidak cukup keduanya turun ke baris
+  /// kedua utuh, bukan menyusutkan teks.
   Widget _buildFallbackAction() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.white,
-                minimumSize: const Size(48, 52),
-                side: BorderSide(color: Colors.white.withValues(alpha: 0.22)),
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            spacing: AppTheme.space12,
+            runSpacing: AppTheme.space12,
+            children: [
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(0, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  side: BorderSide(
+                    color: Colors.white.withValues(alpha: 0.24),
+                  ),
+                  textStyle: const TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppTheme.radiusPill),
+                  ),
+                ),
+                onPressed: _pickFromGallery,
+                icon: const Icon(Icons.photo_library_rounded, size: 20),
+                label: const Text('Pilih foto dari galeri'),
               ),
-              onPressed: _pickFromGallery,
-              icon: const Icon(Icons.photo_library_rounded, size: 18),
-              label: const Text('Pilih foto dari galeri'),
-            ),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppTheme.primaryContainer,
+                  foregroundColor: Colors.white,
+                  disabledBackgroundColor:
+                      Colors.white.withValues(alpha: 0.10),
+                  disabledForegroundColor:
+                      Colors.white.withValues(alpha: 0.54),
+                  minimumSize: const Size(0, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  textStyle: const TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppTheme.radiusPill),
+                  ),
+                ),
+                onPressed: _isInitializingCamera ? null : _initCamera,
+                icon: const Icon(Icons.camera_alt_rounded, size: 20),
+                label: Text(
+                  _isInitializingCamera
+                      ? 'Mengaktifkan…'
+                      : _cameraError != null
+                          ? 'Coba aktifkan lagi'
+                          : 'Aktifkan kamera',
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: AppTheme.space8),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppTheme.primaryContainer,
-                disabledBackgroundColor:
-                    Colors.white.withValues(alpha: 0.10),
-                disabledForegroundColor:
-                    Colors.white.withValues(alpha: 0.54),
-              ),
-              onPressed: _isInitializingCamera ? null : _initCamera,
-              icon: const Icon(Icons.camera_alt_rounded, size: 18),
-              label: Text(
-                _isInitializingCamera
-                    ? 'Mengaktifkan…'
-                    : _cameraError != null
-                        ? 'Coba aktifkan lagi'
-                        : 'Aktifkan kamera',
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -781,6 +978,60 @@ class _PreviewScrims extends StatelessWidget {
                   Colors.transparent,
                 ],
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Baris "Yang dinilai aplikasi": label sebagai baris utama, penjelasan
+/// singkat 12,5 px yang diredupkan di bawahnya.
+class _AssessedRow extends StatelessWidget {
+  const _AssessedRow({
+    required this.icon,
+    required this.label,
+    required this.caption,
+  });
+
+  final IconData icon;
+  final String label;
+  final String caption;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 11),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(icon, size: 16, color: AppTheme.onSurfaceVariant),
+          ),
+          const SizedBox(width: AppTheme.space8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: AppTheme.bodyStrong.copyWith(
+                    fontSize: 13.5,
+                    height: 1.35,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  caption,
+                  style: AppTheme.caption.copyWith(
+                    fontSize: 12.5,
+                    height: 1.35,
+                    color: AppTheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
           ),
         ],

@@ -6,6 +6,7 @@
 //   LLM_API_KEY   - API key provider
 //   LLM_MODEL     - nama model, mis. "google/gemini-2.0-flash-001"
 //   LLM_BASE_URL  - opsional, default https://api.openai.com/v1
+//   ALLOWED_ORIGIN - opsional, origin web yang diizinkan; default "*"
 
 const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -14,11 +15,18 @@ const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+// Origin default tetap "*" supaya deployment web yang sudah jalan tidak putus;
+// isi ALLOWED_ORIGIN bila ingin membatasi ke satu origin.
+const corsHeaders = (): Record<string, string> => ({
+  ...CORS_HEADERS,
+  "Access-Control-Allow-Origin": Deno.env.get("ALLOWED_ORIGIN") ?? "*",
+});
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
     headers: {
-      ...CORS_HEADERS,
+      ...corsHeaders(),
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
     },
@@ -47,11 +55,13 @@ type Recommendation = {
   headline: string;
   summary: string;
   riskLevel: "rendah" | "sedang" | "tinggi";
-  actionWindow: string;
+  /// null bila model tidak menyebutkannya; UI menyembunyikan bagian tersebut.
+  actionWindow: string | null;
   immediateActions: string[];
   treatment: Treatment[];
   prevention: string[];
-  whenToEscalate: string;
+  /// null bila model tidak menyebutkannya; UI menyembunyikan bagian tersebut.
+  whenToEscalate: string | null;
   disclaimer: string;
 };
 
@@ -66,14 +76,37 @@ const asStringArray = (value: unknown, max: number, limit: number): string[] => 
     .slice(0, limit);
 };
 
+// null (bukan string kosong) supaya klien bisa membedakan "tidak disebut model"
+// dari "model memberi teks".
+const optionalText = (value: unknown, max: number): string | null => {
+  const text = clamp(value, max);
+  return text.length > 0 ? text : null;
+};
+
+// Model bebas menyalin takaran dan merek dari data latihnya. Satu pelanggaran
+// membatalkan seluruh rencana: rencana yang separuh aman justru lebih
+// berbahaya daripada tidak ada rencana sama sekali.
+const DOSE_PATTERN = /\d+(?:[.,]\d+)?\s*(ml|l|liter|gram|gr|g|kg|cc)\b/i;
+const ABSOLUTE_PATTERN = /pasti\s+(sembuh|berhasil|hilang)|dijamin|100\s*%/i;
+const BRAND_PATTERN = /\b(roundup|gramoxone|dursban|antracol|furadan|regent|amistartop)\b/i;
+const PESTICIDE_PATTERN = /semprot|pestisida|fungisida|insektisida|bakterisida/i;
+
+const hasUnsafeClaim = (text: string): boolean =>
+  DOSE_PATTERN.test(text) ||
+  ABSOLUTE_PATTERN.test(text) ||
+  BRAND_PATTERN.test(text);
+
+const isHealthyDiagnosis = (input: DiagnosisInput): boolean =>
+  /sehat|healthy/i.test(input.disease) || input.severityScore === 0;
+
 function normalize(raw: unknown, input: DiagnosisInput): Recommendation | null {
   if (!raw || typeof raw !== "object") return null;
   const data = raw as Record<string, unknown>;
 
   const headline = clamp(data.headline, 140);
   const summary = clamp(data.summary, 700);
-  const actionWindow = clamp(data.actionWindow, 80);
-  const whenToEscalate = clamp(data.whenToEscalate, 400);
+  const actionWindow = optionalText(data.actionWindow, 80);
+  const whenToEscalate = optionalText(data.whenToEscalate, 400);
 
   const riskRaw = clamp(data.riskLevel, 12).toLowerCase();
   const riskLevel = riskRaw === "tinggi" || riskRaw === "sedang" || riskRaw === "rendah"
@@ -114,17 +147,40 @@ function normalize(raw: unknown, input: DiagnosisInput): Recommendation | null {
     return null;
   }
 
+  const guardedText = [
+    headline,
+    summary,
+    ...immediateActions,
+    ...prevention,
+    ...treatment.flatMap((item) => [item.detail, item.caution ?? ""]),
+  ];
+  const unsafeText = guardedText.find(hasUnsafeClaim);
+  if (unsafeText !== undefined) {
+    console.error("Model output ditolak: klaim berbahaya", unsafeText.slice(0, 200));
+    return null;
+  }
+
+  // Diagnosis sehat tidak boleh berakhir dengan jadwal penyemprotan.
+  if (isHealthyDiagnosis(input)) {
+    const pesticide = treatment.find((item) => PESTICIDE_PATTERN.test(item.detail));
+    if (pesticide) {
+      console.error(
+        "Model output ditolak: pestisida untuk diagnosis sehat",
+        pesticide.detail.slice(0, 200),
+      );
+      return null;
+    }
+  }
+
   return {
     headline,
     summary,
     riskLevel,
-    actionWindow: actionWindow || "Pantau 24–72 jam",
+    actionWindow,
     immediateActions,
     treatment,
     prevention,
-    whenToEscalate:
-      whenToEscalate ||
-      "Hubungi PPL atau BPP setempat bila gejala meluas ke petak lain dalam 3 hari.",
+    whenToEscalate,
     disclaimer:
       "Rencana ini disusun otomatis oleh AI dari hasil foto dan skor keparahan. " +
       "Bukan pengganti pengamatan lapangan. Ikuti label produk dan konsultasikan " +
@@ -149,34 +205,70 @@ function buildPrompt(input: DiagnosisInput): string {
     "ATURAN:",
     "1. Balas HANYA objek JSON valid, tanpa markdown, tanpa penjelasan di luar JSON.",
     "2. Bahasa Indonesia, ringkas, praktis untuk petani. Maksimal 6 kalimat per bagian.",
-    "3. Jangan mengarang merek dagang. Sebut bahan aktif dan kisaran dosis umum, lalu minta pengguna mengikuti label produk.",
-    "4. Jangan menyarankan bahan terlarang atau dosis di atas label.",
-    "5. Jika mode prediksi simulasi, tulis di summary bahwa kelas perlu diverifikasi ulang.",
-    "6. Sertakan langkah diagnosis ulang (amati gejala, cek hama, cek hara) bila relevan.",
+    "3. Jangan menulis angka dosis atau takaran apa pun (ml, liter, gram, kg, cc). Sebut hanya nama bahan aktif, lalu minta pengguna mengikuti label produk dan berkonsultasi dengan PPL.",
+    "4. Jangan mengarang merek dagang, dan jangan menyarankan bahan terlarang atau takaran di atas label.",
+    "5. Dilarang klaim pasti: jangan tulis kata pasti sembuh, dijamin, atau 100%.",
+    "6. Bila kelas diagnosis sehat atau skor keparahan 0, jangan menyarankan aplikasi pestisida apa pun. Cukup pemantauan dan pencegahan.",
+    "7. Isi actionWindow dan whenToEscalate hanya bila yakin dari data yang diberikan. Bila tidak, tulis null; jangan mengarang jendela waktu atau ambang eskalasi.",
+    "8. Jika mode prediksi simulasi, tulis di summary bahwa kelas perlu diverifikasi ulang.",
+    "9. Sertakan langkah diagnosis ulang (amati gejala, cek hama, cek hara) bila relevan.",
     "",
     "SKEMA JSON:",
     "{",
     '  "headline": "judul singkat, maksimal 90 karakter",',
     '  "summary": "2-3 kalimat: apa yang terdeteksi, seberapa parah, risiko utama",',
     '  "riskLevel": "rendah | sedang | tinggi",',
-    '  "actionWindow": "mis. 24-48 jam",',
+    '  "actionWindow": "mis. 24-48 jam, atau null bila tidak yakin",',
     '  "immediateActions": ["3-5 langkah hari ini, berurutan"],',
     '  "treatment": [',
     '    {"type":"kimia|biologi|kultur|air","title":"...","detail":"...","caution":"opsional"}',
     "  ],",
     '  "prevention": ["2-4 langkah pencegahan musim ini"],',
-    '  "whenToEscalate": "kapan harus hubungi PPL / BPP",',
+    '  "whenToEscalate": "kapan harus hubungi PPL / BPP, atau null bila tidak yakin",',
     '  "disclaimer": "satu kalimat peringatan"',
     "}",
   ].join("\n");
 }
 
+// Penghitung per-isolate: cukup untuk menahan satu klien yang membanjiri
+// fungsi ini dari satu IP. Bukan kuota global, dan reset saat isolate dingin.
+const RATE_LIMIT_MAX = 10;
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const rateHits = new Map<string, { count: number; resetAt: number }>();
+
+const clientIp = (req: Request): string => {
+  const forwarded = req.headers.get("x-forwarded-for") ?? "";
+  const first = forwarded.split(",")[0]?.trim() ?? "";
+  return first || req.headers.get("x-real-ip")?.trim() || "unknown";
+};
+
+const isRateLimited = (ip: string): boolean => {
+  const now = Date.now();
+  const entry = rateHits.get(ip);
+  if (!entry || now >= entry.resetAt) {
+    if (rateHits.size > 1000) {
+      for (const [key, value] of rateHits) {
+        if (now >= value.resetAt) rateHits.delete(key);
+      }
+    }
+    rateHits.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    return false;
+  }
+  entry.count += 1;
+  return entry.count > RATE_LIMIT_MAX;
+};
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: CORS_HEADERS });
+    return new Response("ok", { headers: corsHeaders() });
   }
   if (req.method !== "POST") {
     return json({ error: "method_not_allowed" }, 405);
+  }
+
+  // Dibatasi sebelum panggilan LLM supaya biaya token tidak ikut terbakar.
+  if (isRateLimited(clientIp(req))) {
+    return json({ error: "rate_limited", retryAfterSeconds: 60 }, 429);
   }
 
   const apiKey = Deno.env.get("LLM_API_KEY");

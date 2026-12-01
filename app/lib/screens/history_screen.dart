@@ -79,6 +79,31 @@ class _HistoryScreenState extends State<HistoryScreen> {
   List<DiagnosisResult> get _filtered =>
       _history.where((item) => _matches(item, _activeFilter)).toList();
 
+  /// Mengelompokkan hasil yang sudah terurut (terbaru dulu) per hari.
+  List<({String label, List<DiagnosisResult> items})> _groupByDay(
+    List<DiagnosisResult> items,
+  ) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final buckets = <DateTime, List<DiagnosisResult>>{};
+    for (final item in items) {
+      final stamp = item.timestamp;
+      final day = DateTime(stamp.year, stamp.month, stamp.day);
+      buckets.putIfAbsent(day, () => []).add(item);
+    }
+    return [
+      for (final entry in buckets.entries)
+        (label: _dayLabel(entry.key, today), items: entry.value),
+    ];
+  }
+
+  String _dayLabel(DateTime day, DateTime today) {
+    final diff = today.difference(day).inDays;
+    if (diff == 0) return 'Hari ini';
+    if (diff == 1) return 'Kemarin';
+    return DateFormat('d MMM yyyy').format(day);
+  }
+
   Future<void> _confirmClear() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -111,6 +136,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Widget build(BuildContext context) {
     final infected = _history.where((item) => !item.isHealthy).length;
     final healthy = _history.length - infected;
+    final filtered = _filtered;
+    final groups = _groupByDay(filtered);
 
     return Scaffold(
       appBar: AppBar(
@@ -118,7 +145,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('Riwayat'),
+            const Text('Riwayat', style: AppTheme.h1),
             Text(
               'Catatan pemindaian di perangkat ini',
               style: AppTheme.caption,
@@ -127,18 +154,28 @@ class _HistoryScreenState extends State<HistoryScreen> {
         ),
         actions: [
           if (_history.isNotEmpty)
-            PopupMenuButton<String>(
-              tooltip: 'Opsi riwayat',
-              icon: const Icon(Icons.more_horiz_rounded),
-              onSelected: (value) {
-                if (value == 'clear') _confirmClear();
-              },
-              itemBuilder: (context) => const [
-                PopupMenuItem(
-                  value: 'clear',
-                  child: Text('Hapus semua riwayat'),
+            Padding(
+              padding: const EdgeInsets.only(right: AppTheme.space12),
+              child: Center(
+                child: Tooltip(
+                  message: 'Hapus semua riwayat',
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: _confirmClear,
+                      borderRadius: BorderRadius.circular(14),
+                      child: const IconBadge(
+                        icon: Icons.delete_sweep_rounded,
+                        color: AppTheme.clay,
+                        background: AppTheme.claySoft,
+                        size: 40,
+                        iconSize: 20,
+                        radius: 14,
+                      ),
+                    ),
+                  ),
                 ),
-              ],
+              ),
             ),
         ],
       ),
@@ -155,10 +192,36 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     infected: infected,
                     healthy: healthy,
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: AppTheme.space12),
+                  Row(
+                    children: [
+                      const IconBadge(
+                        icon: Icons.filter_list_rounded,
+                        color: AppTheme.onSurfaceVariant,
+                        background: AppTheme.surfaceContainer,
+                        size: 26,
+                        iconSize: 15,
+                        radius: 9,
+                      ),
+                      const SizedBox(width: AppTheme.space8),
+                      Text(
+                        'Filter',
+                        style: AppTheme.label.copyWith(
+                          color: AppTheme.onSurfaceVariant,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        '${filtered.length} dari ${_history.length} sampel',
+                        style: AppTheme.caption.copyWith(fontSize: 11.5),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
                   Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                    spacing: AppTheme.space8,
+                    runSpacing: AppTheme.space8,
                     children: [
                       for (final filter in _filters)
                         _FilterChip(
@@ -172,8 +235,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         ),
                     ],
                   ),
-                  const SizedBox(height: 16),
-                  if (_filtered.isEmpty)
+                  const SizedBox(height: AppTheme.space12),
+                  if (filtered.isEmpty)
                     EmptyPanel(
                       icon: _history.isEmpty
                           ? Icons.qr_code_scanner_rounded
@@ -187,33 +250,40 @@ class _HistoryScreenState extends State<HistoryScreen> {
                               'tersimpan di perangkat ini selama penyimpanan '
                               'masih tersedia.'
                           : 'Coba pilih filter lain atau pindai daun baru.',
-                      action: _history.isEmpty
+                      action: _history.isEmpty &&
+                              widget.onNavigateToScanner != null
                           ? FilledButton.icon(
                               onPressed: widget.onNavigateToScanner,
                               icon: const Icon(Icons.camera_alt_rounded,
                                   size: 18),
-                              label: const Text('Buka pemindai'),
+                              label: const Text('Mulai pindai'),
                             )
                           : null,
                     )
                   else
-                    Column(
-                      children: [
-                        for (final (i, item) in _filtered.indexed) ...[
-                          if (i > 0) const SizedBox(height: AppTheme.space12),
-                          _HistoryRow(
-                            result: item,
-                            onDeleted: () =>
-                                HistoryService.deleteResult(item.id),
-                          ),
-                        ],
+                    for (final (groupIndex, group) in groups.indexed) ...[
+                      if (groupIndex > 0)
+                        const SizedBox(height: AppTheme.space16),
+                      _DayHeader(
+                        label: group.label,
+                        count: group.items.length,
+                      ),
+                      for (final (rowIndex, item) in group.items.indexed) ...[
+                        if (rowIndex > 0) const SizedBox(height: 10),
+                        _HistoryRow(
+                          result: item,
+                          onDeleted: () =>
+                              HistoryService.deleteResult(item.id),
+                        ),
                       ],
-                    ),
-                  const SizedBox(height: 18),
-                  Text(
-                    'Data disimpan lokal di perangkat. Menghapus riwayat tidak '
-                    'menghapus hasil yang sudah disalin atau dibagikan.',
-                    style: AppTheme.caption,
+                    ],
+                  const SizedBox(height: AppTheme.space16),
+                  const NoteStrip(
+                    tone: NoteTone.info,
+                    icon: Icons.smartphone_rounded,
+                    text: 'Data disimpan lokal di perangkat. Menghapus riwayat '
+                        'tidak menghapus hasil yang sudah disalin atau '
+                        'dibagikan.',
                   ),
                 ],
               ),
@@ -235,77 +305,187 @@ class _Summary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget legend(Color color, String label) => Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 6),
-            Text(label, style: AppTheme.caption),
-          ],
-        );
+    final ratio = total == 0 ? 0.0 : infected / total;
+    final infectedPct = (ratio * 100).round();
+    final healthyPct = total == 0 ? 0 : 100 - infectedPct;
 
     return FieldCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: StatBlock(value: '$total', label: 'Total sampel')),
-              Expanded(
-                child: StatBlock(
-                  value: '$infected',
-                  label: 'Perlu tindakan',
-                  color: infected > 0 ? AppTheme.ochre : AppTheme.onSurface,
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _StatTile(
+                    icon: Icons.qr_code_scanner_rounded,
+                    value: '$total',
+                    label: 'Total sampel',
+                    color: AppTheme.onSurfaceVariant,
+                    background: AppTheme.surfaceContainer,
+                    valueColor: AppTheme.onSurface,
+                  ),
                 ),
-              ),
-              Expanded(
-                child: StatBlock(
-                  value: '$healthy',
-                  label: 'Sehat',
-                  color: healthy > 0 ? AppTheme.primary : AppTheme.onSurface,
+                const _StatDivider(),
+                Expanded(
+                  child: _StatTile(
+                    icon: Icons.warning_amber_rounded,
+                    value: '$infected',
+                    label: 'Perlu tindakan',
+                    color: AppTheme.ochre,
+                    background: AppTheme.ochreSoft,
+                    valueColor:
+                        infected > 0 ? AppTheme.ochre : AppTheme.onSurface,
+                  ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppTheme.space16),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppTheme.radiusPill),
-            child: SizedBox(
-              height: 10,
-              child: total == 0
-                  ? const ColoredBox(color: AppTheme.surfaceContainerHigh)
-                  : Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (healthy > 0)
-                          Expanded(
-                            flex: healthy,
-                            child: const ColoredBox(
-                              color: AppTheme.primaryContainer,
-                            ),
-                          ),
-                        if (infected > 0)
-                          Expanded(
-                            flex: infected,
-                            child: const ColoredBox(color: AppTheme.ochre),
-                          ),
-                      ],
-                    ),
+                const _StatDivider(),
+                Expanded(
+                  child: _StatTile(
+                    icon: Icons.eco_rounded,
+                    value: '$healthy',
+                    label: 'Sehat',
+                    color: AppTheme.primaryContainer,
+                    background: AppTheme.primaryFixed,
+                    valueColor:
+                        healthy > 0 ? AppTheme.primary : AppTheme.onSurface,
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: AppTheme.space12),
-          Wrap(
-            spacing: 14,
-            runSpacing: 6,
+          const SizedBox(height: 14),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppTheme.radiusPill),
+            child: LinearProgressIndicator(
+              value: ratio,
+              minHeight: 8,
+              backgroundColor: AppTheme.surfaceContainerHigh,
+              color: AppTheme.ochre,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
             children: [
-              legend(AppTheme.primaryContainer, 'Sehat $healthy'),
-              legend(AppTheme.ochre, 'Bergejala $infected'),
+              Text(
+                '$infectedPct% bergejala',
+                style: AppTheme.label.copyWith(
+                  color: infected > 0 ? AppTheme.ochre : AppTheme.secondary,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '$healthyPct% sehat',
+                style: AppTheme.label.copyWith(
+                  color: healthy > 0 ? AppTheme.primary : AppTheme.secondary,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0,
+                ),
+              ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatTile extends StatelessWidget {
+  const _StatTile({
+    required this.icon,
+    required this.value,
+    required this.label,
+    required this.color,
+    required this.background,
+    required this.valueColor,
+  });
+
+  final IconData icon;
+  final String value;
+  final String label;
+  final Color color;
+  final Color background;
+  final Color valueColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        IconBadge(
+          icon: icon,
+          color: color,
+          background: background,
+          size: 30,
+          iconSize: 16,
+          radius: 10,
+        ),
+        const SizedBox(height: 10),
+        Text(
+          value,
+          style: AppTheme.numeric.copyWith(fontSize: 23, color: valueColor),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTheme.caption.copyWith(fontSize: 11.5),
+        ),
+      ],
+    );
+  }
+}
+
+class _StatDivider extends StatelessWidget {
+  const _StatDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 1,
+      margin: const EdgeInsets.symmetric(
+        horizontal: AppTheme.space8,
+        vertical: 6,
+      ),
+      color: AppTheme.line,
+    );
+  }
+}
+
+class _DayHeader extends StatelessWidget {
+  const _DayHeader({required this.label, required this.count});
+
+  final String label;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 2, bottom: AppTheme.space8),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: AppTheme.surfaceContainer,
+              borderRadius: BorderRadius.circular(AppTheme.radiusPill),
+            ),
+            child: Text(
+              label,
+              style: AppTheme.label.copyWith(
+                color: AppTheme.onSurfaceVariant,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.3,
+              ),
+            ),
+          ),
+          const SizedBox(width: AppTheme.space8),
+          Text(
+            '$count pemindaian',
+            style: AppTheme.caption.copyWith(fontSize: 11.5),
           ),
         ],
       ),
@@ -379,6 +559,37 @@ class _FilterChip extends StatelessWidget {
   }
 }
 
+/// Nama latin per kelas. Disalin dari `diagnosis_screen` karena fungsinya
+/// privat di layar itu dan tidak bisa dipakai ulang dari sini.
+String _latinNameFor(String disease) {
+  final d = disease.toLowerCase();
+  if (d.contains('blas') || d.contains('blast')) return 'Pyricularia oryzae';
+  if (d.contains('bercak') || d.contains('brown')) return 'Bipolaris oryzae';
+  if (d.contains('kresek') ||
+      d.contains('hawar daun bakteri') ||
+      (d.contains('blight') && d.contains('bacterial'))) {
+    return 'Xanthomonas oryzae pv. oryzae';
+  }
+  if (d.contains('sehat') || d.contains('healthy')) {
+    return 'Oryza sativa — tanpa gejala';
+  }
+  if (d.contains('bergaris') || d.contains('scald')) {
+    return 'Microdochium oryzae';
+  }
+  if (d.contains('pelepah') || d.contains('sheath')) {
+    return 'Rhizoctonia solani';
+  }
+  return 'Patogen daun padi';
+}
+
+String _relativeTime(DateTime time) {
+  final diff = DateTime.now().difference(time);
+  if (diff.inMinutes < 1) return 'Baru saja';
+  if (diff.inMinutes < 60) return '${diff.inMinutes} menit lalu';
+  if (diff.inHours < 24) return '${diff.inHours} jam lalu';
+  return '${diff.inDays} hari lalu';
+}
+
 class _HistoryRow extends StatelessWidget {
   const _HistoryRow({required this.result, required this.onDeleted});
 
@@ -387,7 +598,11 @@ class _HistoryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = severityColor(result.severityScore);
+    final healthy = result.isHealthy;
+    final severity = severityColor(result.severityScore);
+    final pillForeground = healthy ? AppTheme.primary : severity;
+    final pillBackground =
+        healthy ? AppTheme.primaryFixed : severity.withValues(alpha: 0.12);
 
     return Dismissible(
       key: Key(result.id),
@@ -395,7 +610,7 @@ class _HistoryRow extends StatelessWidget {
       background: Container(
         decoration: BoxDecoration(
           color: AppTheme.clay,
-          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         ),
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: AppTheme.space20),
@@ -433,13 +648,13 @@ class _HistoryRow extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: AppTheme.card,
-          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
           boxShadow: const [AppTheme.shadowCard],
         ),
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+            borderRadius: BorderRadius.circular(AppTheme.radiusLg),
             onTap: () {
               Navigator.push(
                 context,
@@ -448,112 +663,109 @@ class _HistoryRow extends StatelessWidget {
                 ),
               );
             },
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 68),
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                child: Row(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                      child: Container(
-                        width: 62,
-                        height: 62,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: SizedBox(
+                      width: 64,
+                      height: 64,
+                      child: ColoredBox(
                         color: AppTheme.night,
                         child: StoredImage(
                           reference: result.imagePath,
                           fit: BoxFit.cover,
-                          cacheWidth: 150,
+                          cacheWidth: 160,
                         ),
                       ),
                     ),
-                    const SizedBox(width: AppTheme.space12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            result.predictedClass,
-                            style: AppTheme.bodyStrong,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            DateFormat('d MMM yyyy • HH:mm')
-                                .format(result.timestamp),
-                            style: AppTheme.caption,
-                          ),
-                          const SizedBox(height: AppTheme.space8),
-                          Row(
-                            children: [
-                              SizedBox(
-                                width: 54,
-                                child: SeverityMeter(
-                                  lesionRatio: result.lesionRatio,
-                                  score: result.severityScore,
-                                  height: 4,
-                                  animate: false,
-                                  showLabel: false,
-                                ),
-                              ),
-                              const SizedBox(width: AppTheme.space8),
-                              Text(
-                                result.severityScore == 0
-                                    ? 'Sehat'
-                                    : 'Bergejala',
-                                style: AppTheme.label.copyWith(
-                                  color: color,
-                                  letterSpacing: 0.2,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (!result.isHealthy)
-                      IconButton(
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(
-                          minWidth: 44,
-                          minHeight: 44,
-                          maxWidth: 44,
-                          maxHeight: 44,
+                  ),
+                  const SizedBox(width: AppTheme.space12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          result.predictedClass,
+                          style: AppTheme.bodyStrong,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        tooltip: 'Buka rencana penanganan',
-                        icon: const Icon(
-                          Icons.auto_awesome_rounded,
-                          size: 20,
-                          color: AppTheme.primary,
+                        const SizedBox(height: 2),
+                        Text(
+                          _latinNameFor(result.predictedClass),
+                          style: AppTheme.caption,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  RecommendationScreen(result: result),
+                        const SizedBox(height: AppTheme.space8),
+                        Row(
+                          children: [
+                            Pill(
+                              label: result.shortSeverityLabel,
+                              foreground: pillForeground,
+                              background: pillBackground,
+                              dense: true,
                             ),
-                          );
-                        },
-                      )
-                    else
-                      Container(
-                        width: 28,
-                        height: 28,
-                        decoration: const BoxDecoration(
-                          color: AppTheme.surfaceContainer,
-                          shape: BoxShape.circle,
+                            const SizedBox(width: AppTheme.space8),
+                            Expanded(
+                              child: Text(
+                                _relativeTime(result.timestamp),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style:
+                                    AppTheme.caption.copyWith(fontSize: 11.5),
+                              ),
+                            ),
+                          ],
                         ),
-                        child: const Icon(
-                          Icons.chevron_right_rounded,
-                          size: 18,
-                          color: AppTheme.onSurfaceVariant,
-                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppTheme.space4),
+                  if (!healthy)
+                    IconButton(
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 44,
+                        minHeight: 44,
+                        maxWidth: 44,
+                        maxHeight: 44,
                       ),
-                  ],
-                ),
+                      tooltip: 'Buka rencana penanganan',
+                      icon: const Icon(
+                        Icons.auto_awesome_rounded,
+                        size: 20,
+                        color: AppTheme.primary,
+                      ),
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                RecommendationScreen(result: result),
+                          ),
+                        );
+                      },
+                    )
+                  else
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: const BoxDecoration(
+                        color: AppTheme.surfaceContainer,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                        color: AppTheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
               ),
             ),
           ),

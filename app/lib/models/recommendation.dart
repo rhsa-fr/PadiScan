@@ -9,8 +9,10 @@ enum RiskLevel {
         return RiskLevel.tinggi;
       case 'sedang':
         return RiskLevel.sedang;
+      // Nilai tak dikenal (mis. "tinggi (berat)") tidak boleh tampil sebagai
+      // risiko rendah: lebih aman menebak sedang.
       default:
-        return RiskLevel.rendah;
+        return RiskLevel.sedang;
     }
   }
 
@@ -76,6 +78,12 @@ class TreatmentStep {
       );
 }
 
+/// String kosong dari model diperlakukan sama dengan "tidak disebutkan".
+String? _optionalText(Object? value) {
+  final text = value is String ? value.trim() : '';
+  return text.isEmpty ? null : text;
+}
+
 /// Rencana penanganan yang ditampilkan ke pengguna.
 ///
 /// [source] bernilai `llm` bila disusun model bahasa, atau `offline` bila
@@ -84,11 +92,15 @@ class Recommendation {
   final String headline;
   final String summary;
   final RiskLevel riskLevel;
-  final String actionWindow;
+
+  /// Null bila dipilih untuk tidak ditampilkan (model tidak menyebutkannya).
+  final String? actionWindow;
   final List<String> immediateActions;
   final List<TreatmentStep> treatment;
   final List<String> prevention;
-  final String whenToEscalate;
+
+  /// Null bila dipilih untuk tidak ditampilkan (model tidak menyebutkannya).
+  final String? whenToEscalate;
   final String disclaimer;
   final String source;
   final String? model;
@@ -115,37 +127,59 @@ class Recommendation {
         'headline': headline,
         'summary': summary,
         'riskLevel': riskLevel.name,
-        'actionWindow': actionWindow,
+        if (actionWindow != null) 'actionWindow': actionWindow,
         'immediateActions': immediateActions,
         'treatment': treatment.map((item) => item.toJson()).toList(),
         'prevention': prevention,
-        'whenToEscalate': whenToEscalate,
+        if (whenToEscalate != null) 'whenToEscalate': whenToEscalate,
         'disclaimer': disclaimer,
         'source': source,
         if (model != null) 'model': model,
         'generatedAt': generatedAt.toIso8601String(),
       };
 
-  factory Recommendation.fromJson(Map<String, dynamic> json) => Recommendation(
-        headline: json['headline'] as String? ?? 'Rencana penanganan',
-        summary: json['summary'] as String? ?? '',
-        riskLevel: RiskLevel.parse(json['riskLevel'] as String?),
-        actionWindow: json['actionWindow'] as String? ?? 'Pantau 24–72 jam',
-        immediateActions: (json['immediateActions'] as List<dynamic>? ?? [])
-            .map((item) => item.toString())
-            .toList(),
-        treatment: (json['treatment'] as List<dynamic>? ?? [])
-            .whereType<Map<String, dynamic>>()
-            .map(TreatmentStep.fromJson)
-            .toList(),
-        prevention: (json['prevention'] as List<dynamic>? ?? [])
-            .map((item) => item.toString())
-            .toList(),
-        whenToEscalate: json['whenToEscalate'] as String? ?? '',
-        disclaimer: json['disclaimer'] as String? ?? '',
-        source: json['source'] as String? ?? 'offline',
-        model: json['model'] as String?,
-        generatedAt: DateTime.tryParse(json['generatedAt'] as String? ?? '') ??
-            DateTime.now(),
-      );
+  /// Melempar [FormatException] bila payload tidak memenuhi kontrak minimum,
+  /// supaya data rusak tidak pernah tampil sebagai rencana setengah jadi.
+  factory Recommendation.fromJson(Map<String, dynamic> json) {
+    final headline = (json['headline'] as String? ?? '').trim();
+    final summary = (json['summary'] as String? ?? '').trim();
+    final immediateActions = (json['immediateActions'] as List<dynamic>? ?? [])
+        .map((item) => item.toString())
+        .toList();
+    final treatment = (json['treatment'] as List<dynamic>? ?? [])
+        .whereType<Map<String, dynamic>>()
+        .map(TreatmentStep.fromJson)
+        .toList();
+
+    if (headline.isEmpty) {
+      throw const FormatException('headline kosong');
+    }
+    if (summary.isEmpty) {
+      throw const FormatException('summary kosong');
+    }
+    if (immediateActions.length < 2) {
+      throw const FormatException('immediateActions kurang dari dua');
+    }
+    if (treatment.isEmpty) {
+      throw const FormatException('treatment kosong');
+    }
+
+    return Recommendation(
+      headline: headline,
+      summary: summary,
+      riskLevel: RiskLevel.parse(json['riskLevel'] as String?),
+      actionWindow: _optionalText(json['actionWindow']),
+      immediateActions: immediateActions,
+      treatment: treatment,
+      prevention: (json['prevention'] as List<dynamic>? ?? [])
+          .map((item) => item.toString())
+          .toList(),
+      whenToEscalate: _optionalText(json['whenToEscalate']),
+      disclaimer: json['disclaimer'] as String? ?? '',
+      source: json['source'] as String? ?? 'offline',
+      model: json['model'] as String?,
+      generatedAt: DateTime.tryParse(json['generatedAt'] as String? ?? '') ??
+          DateTime.now(),
+    );
+  }
 }

@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.1.0+5
+version: 1.2.0+6
 
 environment:
   sdk: ^3.9.0
@@ -85,6 +85,24 @@ flutter:
           weight: 700
         - asset: assets/fonts/PlusJakartaSans-ExtraBold.ttf
           weight: 800
+    - family: BricolageGrotesque
+      fonts:
+        - asset: assets/fonts/static/BricolageGrotesque-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/static/BricolageGrotesque-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/static/BricolageGrotesque-ExtraBold.ttf
+          weight: 800
+    - family: Sora
+      fonts:
+        - asset: assets/fonts/static/Sora-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/static/Sora-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/static/Sora-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/static/Sora-Bold.ttf
+          weight: 700
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

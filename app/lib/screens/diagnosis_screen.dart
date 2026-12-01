@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../models/diagnosis_result.dart';
 import '../services/image_store.dart' show imageExists;
+import '../services/recommendation_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/stored_image.dart';
 import '../widgets/ui_kit.dart';
@@ -433,6 +434,21 @@ class _DiagnosisScreenState extends State<DiagnosisScreen> {
                 Navigator.pop(context);
                 return;
               }
+              // Daun sehat tidak butuh LLM: panduan offlinenya sudah pasti
+              // (pemantauan dan pencegahan), dan memanggil model hanya
+              // membuka peluang saran pestisida untuk tanaman yang sehat.
+              if (res.isHealthy) {
+                final plan = RecommendationService.offline(res);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => RecommendationScreen(
+                      result: res.copyWith(recommendation: plan),
+                    ),
+                  ),
+                );
+                return;
+              }
               Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -508,9 +524,13 @@ class _StageTabs extends StatelessWidget {
                     padding:
                         const EdgeInsets.symmetric(horizontal: AppTheme.space8),
                     decoration: BoxDecoration(
-                      color: index == selected && enabled[index]
-                          ? AppTheme.primaryFixed
-                          : AppTheme.surfaceContainer,
+                      // Tahap nonaktif dinaikkan satu tingkat gelap agar
+                      // terbedakan dari tahap aktif yang belum dipilih.
+                      color: !enabled[index]
+                          ? AppTheme.surfaceContainerHigh
+                          : index == selected
+                              ? AppTheme.primaryFixed
+                              : AppTheme.surfaceContainer,
                       borderRadius:
                           BorderRadius.circular(AppTheme.radiusPill),
                     ),
@@ -526,7 +546,7 @@ class _StageTabs extends StatelessWidget {
                             ? FontWeight.w700
                             : FontWeight.w600,
                         color: !enabled[index]
-                            ? AppTheme.onSurfaceVariant.withValues(alpha: 0.45)
+                            ? AppTheme.onSurfaceVariant.withValues(alpha: 0.38)
                             : index == selected
                                 ? AppTheme.primary
                                 : AppTheme.onSurfaceVariant,

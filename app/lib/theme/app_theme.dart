@@ -73,10 +73,11 @@ class AppTheme {
   );
 
   // --- Tipografi ---
-  static const String fontFamily = 'PlusJakartaSans';
+  static const String fontFamily = 'Sora';
+  static const String displayFontFamily = 'BricolageGrotesque';
 
   static const TextStyle display = TextStyle(
-    fontFamily: fontFamily,
+    fontFamily: displayFontFamily,
     fontSize: 34,
     height: 1.1,
     fontWeight: FontWeight.w800,
@@ -86,7 +87,7 @@ class AppTheme {
   );
 
   static const TextStyle h1 = TextStyle(
-    fontFamily: fontFamily,
+    fontFamily: displayFontFamily,
     fontSize: 24,
     height: 1.2,
     fontWeight: FontWeight.w700,
@@ -95,7 +96,7 @@ class AppTheme {
   );
 
   static const TextStyle h2 = TextStyle(
-    fontFamily: fontFamily,
+    fontFamily: displayFontFamily,
     fontSize: 18,
     height: 1.3,
     fontWeight: FontWeight.w700,

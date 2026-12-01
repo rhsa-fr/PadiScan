@@ -25,8 +25,10 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
   @override
   void initState() {
     super.initState();
+    // Rencana tersimpan (termasuk panduan offline) langsung dipakai: hasil
+    // pemindaian lama tidak boleh berubah isi hanya karena dibuka ulang offline.
     final cached = widget.result.recommendation;
-    if (cached != null && cached.isFromLlm) {
+    if (cached != null) {
       _recommendation = cached;
     } else {
       _load();
@@ -102,10 +104,13 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
       ..writeln()
       ..writeln(rec.headline)
       ..writeln(rec.summary)
-      ..writeln()
-      ..writeln('Jendela tindakan: ${rec.actionWindow}')
-      ..writeln()
-      ..writeln('LAKUKAN HARI INI');
+      ..writeln();
+    if (rec.actionWindow != null) {
+      buffer
+        ..writeln('Jendela tindakan: ${rec.actionWindow}')
+        ..writeln();
+    }
+    buffer.writeln('LAKUKAN HARI INI');
     for (var i = 0; i < rec.immediateActions.length; i++) {
       buffer.writeln('${i + 1}. ${rec.immediateActions[i]}');
     }
@@ -122,11 +127,13 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
     for (final item in rec.prevention) {
       buffer.writeln('• $item');
     }
-    buffer
-      ..writeln()
-      ..writeln('KAPAN KE PPL: ${rec.whenToEscalate}')
-      ..writeln()
-      ..writeln(rec.disclaimer);
+    buffer.writeln();
+    if (rec.whenToEscalate != null) {
+      buffer
+        ..writeln('KAPAN KE PPL: ${rec.whenToEscalate}')
+        ..writeln();
+    }
+    buffer.writeln(rec.disclaimer);
 
     await Clipboard.setData(ClipboardData(text: buffer.toString()));
     if (!mounted) return;
@@ -222,6 +229,14 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
           NoteStrip(tone: NoteTone.danger, text: _error!),
           const SizedBox(height: 12),
         ],
+        if (widget.result.isSimulated) ...[
+          const NoteStrip(
+            tone: NoteTone.info,
+            icon: Icons.memory_rounded,
+            text: 'Mode simulasi: kelas penyakit belum diverifikasi CNN.',
+          ),
+          const SizedBox(height: 10),
+        ],
         _SourceLine(recommendation: rec),
         const SizedBox(height: 12),
         Text(
@@ -313,12 +328,14 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
             ),
           ),
         ],
-        const SizedBox(height: 22),
-        NoteStrip(
-          tone: NoteTone.danger,
-          icon: Icons.support_agent_rounded,
-          text: 'Kapan harus ke PPL: ${rec.whenToEscalate}',
-        ),
+        if (rec.whenToEscalate != null) ...[
+          const SizedBox(height: 22),
+          NoteStrip(
+            tone: NoteTone.danger,
+            icon: Icons.support_agent_rounded,
+            text: 'Kapan harus ke PPL: ${rec.whenToEscalate}',
+          ),
+        ],
         const SizedBox(height: 14),
         Text(
           rec.disclaimer,
@@ -386,6 +403,8 @@ class _ProtocolBand extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final risk = riskColor(recommendation.riskLevel);
+    // Jendela tindakan hanya tampil bila model memang menyebutkannya.
+    final window = recommendation.actionWindow;
 
     return FieldCard(
       padding: EdgeInsets.zero,
@@ -422,28 +441,30 @@ class _ProtocolBand extends StatelessWidget {
                       ],
                     ),
                   ),
-                  Container(width: 1, height: 44, color: AppTheme.line),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'JENDELA TINDAKAN',
-                          style: AppTheme.label.copyWith(
-                            color: AppTheme.onSurfaceVariant,
+                  if (window != null) ...[
+                    Container(width: 1, height: 44, color: AppTheme.line),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'JENDELA TINDAKAN',
+                            style: AppTheme.label.copyWith(
+                              color: AppTheme.onSurfaceVariant,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          recommendation.actionWindow,
-                          style: AppTheme.bodyStrong.copyWith(
-                            fontWeight: FontWeight.w800,
+                          const SizedBox(height: 8),
+                          Text(
+                            window,
+                            style: AppTheme.bodyStrong.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),

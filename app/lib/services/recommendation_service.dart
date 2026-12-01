@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -20,7 +21,7 @@ class RecommendationException implements Exception {
 class RecommendationService {
   const RecommendationService._();
 
-  static const Duration _timeout = Duration(seconds: 32);
+  static const Duration _timeout = Duration(seconds: 60);
 
   /// Meminta rencana penanganan dari Edge Function, yang meneruskan
   /// permintaan ke provider LLM. API key provider tidak pernah ada di app.
@@ -48,6 +49,9 @@ class RecommendationService {
             }),
           )
           .timeout(_timeout);
+    } on TimeoutException {
+      // Model lambat bukan gangguan jaringan, jadi pesannya dibedakan.
+      throw const RecommendationException('AI terlalu lama menjawab. Coba lagi.');
     } on Exception {
       throw const RecommendationException(
         'Tidak dapat terhubung ke layanan AI. Periksa koneksi internet, '
@@ -65,12 +69,18 @@ class RecommendationService {
     if (response.statusCode == 200) {
       final raw = body['recommendation'];
       if (raw is Map<String, dynamic>) {
-        return Recommendation.fromJson({
-          ...raw,
-          'source': body['source'] ?? 'llm',
-          'model': body['model'],
-          'generatedAt': body['generatedAt'],
-        });
+        try {
+          return Recommendation.fromJson({
+            ...raw,
+            'source': body['source'] ?? 'llm',
+            'model': body['model'],
+            'generatedAt': body['generatedAt'],
+          });
+        } on FormatException {
+          throw const RecommendationException(
+            'Layanan AI mengirim hasil yang tidak lengkap. Coba susun ulang.',
+          );
+        }
       }
       throw const RecommendationException(
         'Layanan AI mengirim hasil yang tidak lengkap. Coba susun ulang.',
