@@ -525,20 +525,21 @@ class _ScannerScreenState extends State<ScannerScreen>
               ),
             ),
             const SizedBox(height: 7),
-            Text(
-              kIsWeb
-                  ? 'Izinkan akses kamera di browser, atau unggah foto daun '
-                      'dari galeri untuk mencoba alur diagnosis.'
-                  : 'Izinkan akses kamera, atau pilih foto daun dari galeri '
-                      'untuk mencoba alur diagnosis.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 12,
-                height: 1.55,
-                color: Colors.white.withValues(alpha: 0.6),
+            if (_cameraError == null)
+              Text(
+                kIsWeb
+                    ? 'Izinkan akses kamera di browser, atau unggah foto daun '
+                        'dari galeri untuk mencoba alur diagnosis.'
+                    : 'Izinkan akses kamera, atau pilih foto daun dari galeri '
+                        'untuk mencoba alur diagnosis.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 12,
+                  height: 1.55,
+                  color: Colors.white.withValues(alpha: 0.6),
+                ),
               ),
-            ),
             if (_cameraError != null) ...[
               const SizedBox(height: 16),
               NoteStrip(

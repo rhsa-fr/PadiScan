@@ -198,7 +198,7 @@ class _EducationScreenState extends State<EducationScreen> {
           children: [
             const Text('Pusat Edukasi'),
             Text(
-              'Panduan lapangan singkat untuk sawah Indramayu',
+              'Panduan lapangan singkat untuk sawah Anda',
               style: AppTheme.caption,
             ),
           ],

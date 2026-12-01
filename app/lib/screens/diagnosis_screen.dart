@@ -343,7 +343,7 @@ class _DiagnosisScreenState extends State<DiagnosisScreen> {
           const SizedBox(height: 24),
           const SectionTitle(
             title: 'Kondisi daun',
-            meta: 'Diukur dari segmentasi lesi, bukan perkiraan',
+            meta: 'Diukur dari piksel lesi pada foto ini',
           ),
           const SizedBox(height: 10),
           FieldCard(
