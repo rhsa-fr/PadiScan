@@ -90,3 +90,25 @@ mengembalikan JSON tervalidasi.
   server. Untuk produksi, tambahkan rate limit sebelum membuka akses publik.
 
 Detail teknis: `09_rekomendasi_ai.md`.
+
+## K6 — Backend akun, riwayat, dan gambar (ketentuan akademik)
+
+**Tanggal:** 7 Desember 2026
+**Keputusan:** backend Supabase wajib: auth email/Google, Postgres untuk CRUD
+riwayat, dan Storage privat untuk gambar. Inferensi CNN tetap on-device.
+
+**Konsekuensi:**
+
+- `01_konsep.md` bagian "Tidak termasuk: backend server, basis data, akun
+  pengguna" tidak berlaku.
+- Skema dan policy ada di `supabase/migrations/20261207000000_padiscan_backend.sql`.
+- Aplikasi memakai Riverpod untuk sesi dan sinkronisasi, `supabase_flutter`
+  untuk auth/database/storage.
+- Riwayat lokal diimpor otomatis saat login pertama; hasil yang belum
+  tersinkron diunggah pada sinkron berikutnya.
+- Foto kini keluar dari perangkat. Akses dibatasi RLS dan bucket privat; data
+  dihapus saat pengguna menghapus riwayat atau akun.
+- Risiko tersisa: deletes saat offline dapat muncul kembali, dan web membatasi
+  8 riwayat karena data URL di localStorage.
+
+Detail: `10_backend.md`.

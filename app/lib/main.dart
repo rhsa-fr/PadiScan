@@ -3,7 +3,11 @@ import 'dart:async';
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'screens/main_navigation_shell.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'config/app_config.dart';
+import 'screens/auth_gate.dart';
 import 'services/classifier_service.dart';
 import 'theme/app_theme.dart';
 
@@ -12,6 +16,12 @@ List<CameraDescription> availableCamerasList = [];
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Sesi tersimpan dipulihkan di sini; pemanggilan API tetap butuh internet.
+  await Supabase.initialize(
+    url: AppConfig.supabaseUrl,
+    publishableKey: AppConfig.supabasePublishableKey,
+  );
+
   final classifierService = ClassifierService();
 
   if (!kIsWeb) {
@@ -19,7 +29,9 @@ Future<void> main() async {
     try {
       availableCamerasList = await availableCameras();
     } catch (e) {
-      debugPrint('Tidak dapat mendeteksi kamera lokal (menggunakan fallback galeri): $e');
+      debugPrint(
+        'Tidak dapat mendeteksi kamera lokal (menggunakan fallback galeri): $e',
+      );
     }
 
     // 2. Inisialisasi servis model TFLite
@@ -39,10 +51,14 @@ Future<void> main() async {
     );
   }
 
-  runApp(PadiScanApp(
-    cameras: availableCamerasList,
-    classifierService: classifierService,
-  ));
+  runApp(
+    ProviderScope(
+      child: PadiScanApp(
+        cameras: availableCamerasList,
+        classifierService: classifierService,
+      ),
+    ),
+  );
 }
 
 class PadiScanApp extends StatelessWidget {
@@ -57,7 +73,7 @@ class PadiScanApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final home = MainNavigationShell(
+    final home = AuthGate(
       cameras: cameras,
       classifierService: classifierService,
     );
@@ -92,8 +108,10 @@ class _WebPhoneFrame extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.all(18),
               child: ConstrainedBox(
-                constraints:
-                    const BoxConstraints(maxWidth: 460, maxHeight: 900),
+                constraints: const BoxConstraints(
+                  maxWidth: 460,
+                  maxHeight: 900,
+                ),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(26),

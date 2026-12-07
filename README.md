@@ -5,7 +5,7 @@
 [![Akurasi Lapangan](https://img.shields.io/badge/Akurasi_Lapangan-88.75%25-success)](results/eval_terpadu_1200.csv)
 [![Lisensi](https://img.shields.io/badge/Lisensi-MIT-green.svg)](LICENSE)
 
-> **PadiScan** adalah aplikasi visi komputer terpadu dan klasifikasi cerdas *on-device* untuk mendeteksi penyakit daun padi, mengukur rasio luas lesi nekrotik, menentukan skor keparahan (0–4), serta memvalidasi kelayakan citra (*Quality Gate*) secara instan tanpa ketergantungan koneksi internet (*full offline*).
+> **PadiScan** adalah aplikasi visi komputer terpadu dan klasifikasi cerdas *on-device* untuk mendeteksi penyakit daun padi, mengukur rasio luas lesi nekrotik, menentukan skor keparahan (0–4), serta memvalidasi kelayakan citra (*Quality Gate*). Inferensi tetap berjalan tanpa internet; akun dan sinkronisasi riwayat memakai backend Supabase.
 
 ---
 
@@ -93,7 +93,8 @@ Aplikasi dibangun dengan framework **Flutter** dan **tflite_flutter** untuk perf
    - Panduan artikel lapangan untuk budidaya tahan penyakit.
 5. **Riwayat & Monitoring Lahan:**
    - Ringkasan statistik petak sawah (Total scan, Terinfeksi, Sehat).
-   - Penyimpanan riwayat lokal (*offline storage* via `SharedPreferences` + berkas gambar persisten).
+   - Penyimpanan lokal (`SharedPreferences` + berkas gambar) dengan cadangan
+     cloud per akun; riwayat lokal lama diimpor otomatis saat login pertama.
 
 ---
 
@@ -107,13 +108,15 @@ D:\Visikom/
 │   │   ├── main.dart               # Entry point aplikasi
 │   │   ├── models/                 # Model data diagnosis & riwayat
 │   │   ├── screens/                # 5 layar antarmuka pengguna
-│   │   ├── services/               # Classifier TFLite, CV pipeline, History
+│   │   ├── services/               # Classifier TFLite, CV pipeline, History, Supabase
+│   │   ├── providers.dart          # Riverpod: sesi + sinkronisasi riwayat
 │   │   ├── theme/                  # Desain sistem & palet warna
 │   │   └── widgets/                # Logo vector, animated reticle, shutter
 │   └── test/                       # Unit test CV pipeline & serialisasi data
 ├── data/
 │   └── field_test_1200.csv         # Manifest 1.200 citra uji lapangan beku
-├── docs/                           # Dokumentasi teknis lengkap (01 s.d. 08)
+├── docs/                           # Dokumentasi teknis lengkap (01 s.d. 10)
+├── supabase/migrations/            # Skema backend: tabel, RLS, bucket Storage
 ├── models/
 │   ├── visikom_mobilenetv2_trained.keras   # Model pelatihan Keras
 │   └── visikom_mobilenetv2_float16.tflite  # Model inferensi edge (4.32 MB)

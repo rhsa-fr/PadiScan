@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -12,6 +13,7 @@ import '../services/classifier_service.dart';
 import '../services/cv_pipeline_service.dart';
 import '../services/history_service.dart';
 import '../services/image_store.dart' show imageExists;
+import '../services/sync_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/animated_scanner_reticle.dart';
 import '../widgets/animated_shutter_button.dart';
@@ -58,9 +60,9 @@ class _ScannerScreenState extends State<ScannerScreen>
 
   String _cameraPermissionMessage() => kIsWeb
       ? 'Izin kamera ditolak. Buka ikon kunci di address bar, izinkan kamera, '
-          'lalu muat ulang halaman.'
+            'lalu muat ulang halaman.'
       : 'Izin kamera ditolak. Buka Pengaturan > Aplikasi > PadiScan > Izin > '
-          'Kamera, lalu kembali ke sini.';
+            'Kamera, lalu kembali ke sini.';
 
   Future<void> _initCamera() async {
     if (_isInitializingCamera) return;
@@ -73,8 +75,7 @@ class _ScannerScreenState extends State<ScannerScreen>
     if (cameras == null || cameras.isEmpty) {
       try {
         // Jangan menggantung selamanya bila prompt izin tidak pernah dijawab.
-        cameras = await availableCameras()
-            .timeout(const Duration(seconds: 15));
+        cameras = await availableCameras().timeout(const Duration(seconds: 15));
       } catch (e) {
         debugPrint('Deteksi kamera gagal (fallback galeri): $e');
         _isInitializingCamera = false;
@@ -176,8 +177,9 @@ class _ScannerScreenState extends State<ScannerScreen>
     }
     try {
       final newFlash = !_isFlashOn;
-      await _cameraController!
-          .setFlashMode(newFlash ? FlashMode.torch : FlashMode.off);
+      await _cameraController!.setFlashMode(
+        newFlash ? FlashMode.torch : FlashMode.off,
+      );
       setState(() => _isFlashOn = newFlash);
     } catch (e) {
       debugPrint('Flash error: $e');
@@ -309,6 +311,11 @@ class _ScannerScreenState extends State<ScannerScreen>
       );
 
       final saved = await HistoryService.saveResult(result);
+      if (saved) {
+        // Unggah ke cloud di latar belakang; kegagalan diulang saat sinkron
+        // berikutnya tanpa menahan pengguna membuka laporan.
+        unawaited(SyncService.pushOne(result));
+      }
 
       if (!mounted) return;
       setState(() => _isProcessing = false);
@@ -371,8 +378,10 @@ class _ScannerScreenState extends State<ScannerScreen>
               radius: AppTheme.radiusMd,
             ),
             const SizedBox(height: 14),
-            Text('Objek belum terbaca sebagai daun',
-                style: AppTheme.h1.copyWith(fontSize: 20)),
+            Text(
+              'Objek belum terbaca sebagai daun',
+              style: AppTheme.h1.copyWith(fontSize: 20),
+            ),
             const SizedBox(height: 6),
             Text(
               'Segmentasi klorofil tidak menemukan area daun yang cukup. '
@@ -555,9 +564,7 @@ class _ScannerScreenState extends State<ScannerScreen>
             height: placeholderHeight,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.08),
-              ),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -589,9 +596,9 @@ class _ScannerScreenState extends State<ScannerScreen>
             Text(
               kIsWeb
                   ? 'Izinkan akses kamera di browser, atau unggah foto daun '
-                      'dari galeri untuk mencoba alur diagnosis.'
+                        'dari galeri untuk mencoba alur diagnosis.'
                   : 'Izinkan akses kamera, atau pilih foto daun dari galeri '
-                      'untuk mencoba alur diagnosis.',
+                        'untuk mencoba alur diagnosis.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: AppTheme.fontFamily,
@@ -752,9 +759,7 @@ class _ScannerScreenState extends State<ScannerScreen>
                   foregroundColor: Colors.white,
                   minimumSize: const Size(0, 48),
                   padding: const EdgeInsets.symmetric(horizontal: 20),
-                  side: BorderSide(
-                    color: Colors.white.withValues(alpha: 0.24),
-                  ),
+                  side: BorderSide(color: Colors.white.withValues(alpha: 0.24)),
                   textStyle: const TextStyle(
                     fontFamily: AppTheme.fontFamily,
                     fontSize: 13.5,
@@ -772,10 +777,8 @@ class _ScannerScreenState extends State<ScannerScreen>
                 style: FilledButton.styleFrom(
                   backgroundColor: AppTheme.primaryContainer,
                   foregroundColor: Colors.white,
-                  disabledBackgroundColor:
-                      Colors.white.withValues(alpha: 0.10),
-                  disabledForegroundColor:
-                      Colors.white.withValues(alpha: 0.54),
+                  disabledBackgroundColor: Colors.white.withValues(alpha: 0.10),
+                  disabledForegroundColor: Colors.white.withValues(alpha: 0.54),
                   minimumSize: const Size(0, 48),
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   textStyle: const TextStyle(
@@ -793,8 +796,8 @@ class _ScannerScreenState extends State<ScannerScreen>
                   _isInitializingCamera
                       ? 'Mengaktifkan…'
                       : _cameraError != null
-                          ? 'Coba aktifkan lagi'
-                          : 'Aktifkan kamera',
+                      ? 'Coba aktifkan lagi'
+                      : 'Aktifkan kamera',
                 ),
               ),
             ],
@@ -856,13 +859,13 @@ class _ScannerScreenState extends State<ScannerScreen>
                 label: _isCameraInitialized
                     ? 'Kamera aktif'
                     : _isInitializingCamera
-                        ? 'Menyalakan kamera…'
-                        : 'Kamera nonaktif',
+                    ? 'Menyalakan kamera…'
+                    : 'Kamera nonaktif',
                 icon: _isCameraInitialized
                     ? Icons.videocam_rounded
                     : _isInitializingCamera
-                        ? Icons.autorenew_rounded
-                        : Icons.videocam_off_rounded,
+                    ? Icons.autorenew_rounded
+                    : Icons.videocam_off_rounded,
                 foreground: Colors.white,
                 background: _isCameraInitialized
                     ? AppTheme.primaryLight.withValues(alpha: 0.22)
@@ -873,11 +876,7 @@ class _ScannerScreenState extends State<ScannerScreen>
           const SizedBox(height: 14),
           Row(
             children: [
-              const Icon(
-                Icons.place_rounded,
-                size: 13,
-                color: AppTheme.lime,
-              ),
+              const Icon(Icons.place_rounded, size: 13, color: AppTheme.lime),
               const SizedBox(width: 5),
               Text(
                 'Petak belum diatur',
@@ -1109,8 +1108,8 @@ class _RoundAction extends StatelessWidget {
               color: onTap == null
                   ? Colors.white.withValues(alpha: 0.35)
                   : active
-                      ? AppTheme.lime
-                      : Colors.white,
+                  ? AppTheme.lime
+                  : Colors.white,
             ),
           ),
         ),

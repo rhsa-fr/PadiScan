@@ -57,6 +57,8 @@ inti: menemukan daun, memotongnya, dan mengukur lesinya.
   *(Diperluas 22 Nov 2026: rekomendasi kini disusun LLM — lihat `08_keputusan.md` K5.)*
 - Backend server, basis data, atau akun pengguna.
   *(Diperluas 22 Nov 2026: satu Edge Function tanpa basis data pengguna — lihat `08_keputusan.md` K5.)*
+  *(Diperluas 7 Des 2026: backend Supabase wajib — auth, database riwayat, dan
+  Storage gambar. Lihat `08_keputusan.md` K6 dan `10_backend.md`.)*
 - Diagnosis di luar enam kelas tersebut.
 
 ## 1.5 Kontribusi yang Diharapkan

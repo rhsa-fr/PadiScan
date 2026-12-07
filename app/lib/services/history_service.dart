@@ -18,7 +18,11 @@ class HistoryService {
       final prefs = await SharedPreferences.getInstance();
       final rawList = prefs.getStringList(_key) ?? [];
       return rawList
-          .map((item) => DiagnosisResult.fromJson(jsonDecode(item) as Map<String, dynamic>))
+          .map(
+            (item) => DiagnosisResult.fromJson(
+              jsonDecode(item) as Map<String, dynamic>,
+            ),
+          )
           .toList()
         ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
     } catch (e) {
@@ -52,6 +56,50 @@ class HistoryService {
       debugPrint('HistoryService saveResult error: $e');
       return false;
     }
+  }
+
+  /// Menyisipkan hasil dari cloud tanpa menghapus riwayat lokal lain.
+  /// Id yang sama ditimpa agar sinkronisasi idempoten.
+  static Future<bool> mergeCloud(DiagnosisResult result) async {
+    try {
+      final history = await getHistory();
+      history.removeWhere((item) => item.id == result.id);
+      history.add(result);
+      history.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+      while (history.length > _maxItems) {
+        history.removeLast();
+      }
+      return _persist(history);
+    } catch (e) {
+      debugPrint('HistoryService mergeCloud error: $e');
+      return false;
+    }
+  }
+
+  /// Memperbarui satu hasil, dipakai saat pengguna mengubah nama petak.
+  static Future<bool> updateResult(DiagnosisResult result) async {
+    try {
+      final history = await getHistory();
+      final index = history.indexWhere((item) => item.id == result.id);
+      if (index < 0) return false;
+      history[index] = result;
+      return _persist(history);
+    } catch (e) {
+      debugPrint('HistoryService updateResult error: $e');
+      return false;
+    }
+  }
+
+  static Future<bool> _persist(List<DiagnosisResult> history) async {
+    final prefs = await SharedPreferences.getInstance();
+    final rawList = history.map((item) => jsonEncode(item.toJson())).toList();
+    final persisted = await prefs.setStringList(_key, rawList);
+    if (!persisted) {
+      debugPrint('HistoryService: penyimpanan menolak data');
+      return false;
+    }
+    historyNotifier.value++;
+    return true;
   }
 
   static Future<void> deleteResult(String id) async {

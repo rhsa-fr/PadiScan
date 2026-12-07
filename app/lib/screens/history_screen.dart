@@ -1,24 +1,28 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../models/diagnosis_result.dart';
+import '../providers.dart';
+import '../services/auth_service.dart';
 import '../services/history_service.dart';
+import '../services/sync_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/stored_image.dart';
 import '../widgets/ui_kit.dart';
 import 'diagnosis_screen.dart';
 import 'recommendation_screen.dart';
 
-class HistoryScreen extends StatefulWidget {
+class HistoryScreen extends ConsumerStatefulWidget {
   const HistoryScreen({super.key, this.onNavigateToScanner});
 
   final VoidCallback? onNavigateToScanner;
 
   @override
-  State<HistoryScreen> createState() => _HistoryScreenState();
+  ConsumerState<HistoryScreen> createState() => _HistoryScreenState();
 }
 
-class _HistoryScreenState extends State<HistoryScreen> {
+class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   List<DiagnosisResult> _history = [];
   bool _isLoading = true;
   String _activeFilter = 'Semua';
@@ -111,7 +115,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         title: const Text('Hapus semua riwayat?'),
         content: const Text(
           'Semua catatan pemindaian dan gambar yang tersimpan di perangkat '
-          'ini akan dihapus permanen.',
+          'ini akan dihapus permanen, termasuk cadangan di cloud.',
         ),
         actions: [
           TextButton(
@@ -129,6 +133,34 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
     if (confirmed == true) {
       await HistoryService.clearAll();
+      await SyncService.clearAll();
+      ref.invalidate(syncProvider);
+    }
+  }
+
+  Future<void> _confirmSignOut() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Keluar dari akun?'),
+        content: const Text(
+          'Riwayat lokal tetap ada di perangkat ini. Cadangan cloud tidak '
+          'diubah.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Keluar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await ref.read(authControllerProvider).signOut();
     }
   }
 
@@ -138,6 +170,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final healthy = _history.length - infected;
     final filtered = _filtered;
     final groups = _groupByDay(filtered);
+    final sync = ref.watch(syncProvider);
+    final syncFailed = sync.hasError || (sync.hasValue && !sync.value!.ok);
 
     return Scaffold(
       appBar: AppBar(
@@ -153,6 +187,34 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: sync.isLoading
+                ? 'Menyinkronkan riwayat...'
+                : syncFailed
+                ? 'Sinkronisasi gagal. Ketuk untuk coba lagi.'
+                : 'Sinkronkan sekarang',
+            onPressed: sync.isLoading
+                ? null
+                : () => ref.invalidate(syncProvider),
+            icon: Icon(
+              sync.isLoading
+                  ? Icons.cloud_sync_rounded
+                  : syncFailed
+                  ? Icons.cloud_off_rounded
+                  : Icons.cloud_done_rounded,
+              size: 20,
+              color: syncFailed ? AppTheme.clay : AppTheme.primary,
+            ),
+          ),
+          IconButton(
+            tooltip: 'Keluar dari akun',
+            onPressed: _confirmSignOut,
+            icon: const Icon(
+              Icons.logout_rounded,
+              size: 20,
+              color: AppTheme.onSurfaceVariant,
+            ),
+          ),
           if (_history.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(right: AppTheme.space12),
@@ -230,8 +292,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                               .where((item) => _matches(item, filter))
                               .length,
                           selected: _activeFilter == filter,
-                          onTap: () =>
-                              setState(() => _activeFilter = filter),
+                          onTap: () => setState(() => _activeFilter = filter),
                         ),
                     ],
                   ),
@@ -246,16 +307,18 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           : 'Tidak ada data di filter ini',
                       message: _history.isEmpty
                           ? 'Pindai satu helai daun padi. Hasil diagnosis, '
-                              'tingkat keparahan, dan rencana penanganan akan '
-                              'tersimpan di perangkat ini selama penyimpanan '
-                              'masih tersedia.'
+                                'tingkat keparahan, dan rencana penanganan akan '
+                                'tersimpan di perangkat ini selama penyimpanan '
+                                'masih tersedia.'
                           : 'Coba pilih filter lain atau pindai daun baru.',
-                      action: _history.isEmpty &&
-                              widget.onNavigateToScanner != null
+                      action:
+                          _history.isEmpty && widget.onNavigateToScanner != null
                           ? FilledButton.icon(
                               onPressed: widget.onNavigateToScanner,
-                              icon: const Icon(Icons.camera_alt_rounded,
-                                  size: 18),
+                              icon: const Icon(
+                                Icons.camera_alt_rounded,
+                                size: 18,
+                              ),
                               label: const Text('Mulai pindai'),
                             )
                           : null,
@@ -264,26 +327,26 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     for (final (groupIndex, group) in groups.indexed) ...[
                       if (groupIndex > 0)
                         const SizedBox(height: AppTheme.space16),
-                      _DayHeader(
-                        label: group.label,
-                        count: group.items.length,
-                      ),
+                      _DayHeader(label: group.label, count: group.items.length),
                       for (final (rowIndex, item) in group.items.indexed) ...[
                         if (rowIndex > 0) const SizedBox(height: 10),
                         _HistoryRow(
                           result: item,
-                          onDeleted: () =>
-                              HistoryService.deleteResult(item.id),
+                          onDeleted: () async {
+                            await HistoryService.deleteResult(item.id);
+                            await SyncService.deleteOne(item.id);
+                          },
                         ),
                       ],
                     ],
                   const SizedBox(height: AppTheme.space16),
                   const NoteStrip(
                     tone: NoteTone.info,
-                    icon: Icons.smartphone_rounded,
-                    text: 'Data disimpan lokal di perangkat. Menghapus riwayat '
-                        'tidak menghapus hasil yang sudah disalin atau '
-                        'dibagikan.',
+                    icon: Icons.cloud_done_rounded,
+                    text:
+                        'Riwayat disimpan di perangkat dan dicadangkan ke '
+                        'akun Anda. Menghapus riwayat juga menghapus cadangan '
+                        'cloud-nya.',
                   ),
                 ],
               ),
@@ -335,8 +398,9 @@ class _Summary extends StatelessWidget {
                     label: 'Perlu tindakan',
                     color: AppTheme.ochre,
                     background: AppTheme.ochreSoft,
-                    valueColor:
-                        infected > 0 ? AppTheme.ochre : AppTheme.onSurface,
+                    valueColor: infected > 0
+                        ? AppTheme.ochre
+                        : AppTheme.onSurface,
                   ),
                 ),
                 const _StatDivider(),
@@ -347,8 +411,9 @@ class _Summary extends StatelessWidget {
                     label: 'Sehat',
                     color: AppTheme.primaryContainer,
                     background: AppTheme.primaryFixed,
-                    valueColor:
-                        healthy > 0 ? AppTheme.primary : AppTheme.onSurface,
+                    valueColor: healthy > 0
+                        ? AppTheme.primary
+                        : AppTheme.onSurface,
                   ),
                 ),
               ],
@@ -509,8 +574,9 @@ class _FilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final foreground = selected ? AppTheme.primary : AppTheme.onSurface;
-    final countColor =
-        selected ? AppTheme.primaryContainer : AppTheme.secondary;
+    final countColor = selected
+        ? AppTheme.primaryContainer
+        : AppTheme.secondary;
 
     return Semantics(
       button: true,
@@ -601,8 +667,9 @@ class _HistoryRow extends StatelessWidget {
     final healthy = result.isHealthy;
     final severity = severityColor(result.severityScore);
     final pillForeground = healthy ? AppTheme.primary : severity;
-    final pillBackground =
-        healthy ? AppTheme.primaryFixed : severity.withValues(alpha: 0.12);
+    final pillBackground = healthy
+        ? AppTheme.primaryFixed
+        : severity.withValues(alpha: 0.12);
 
     return Dismissible(
       key: Key(result.id),
@@ -716,8 +783,9 @@ class _HistoryRow extends StatelessWidget {
                                 _relativeTime(result.timestamp),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style:
-                                    AppTheme.caption.copyWith(fontSize: 11.5),
+                                style: AppTheme.caption.copyWith(
+                                  fontSize: 11.5,
+                                ),
                               ),
                             ),
                           ],
