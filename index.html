@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PadiScan — kenali penyakit daun padi sebelum menyebar</title>
+<meta name="description" content="Foto daun padi dengan HP. PadiScan membantu mengenali penyakitnya, menunjukkan bagian yang terserang, dan memberi langkah penanganan. Gratis, bisa dipakai tanpa sinyal.">
+<meta name="theme-color" content="#0F2A20">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PadiScan">
+<meta property="og:title" content="PadiScan — kenali penyakit daun padi sebelum menyebar">
+<meta property="og:description" content="Foto daun, ketahui kemungkinan penyakitnya, lihat bagian yang terserang, dan dapatkan langkah penanganan. Gratis untuk Android.">
+<meta property="og:image" content="https://padiscan-ai.vercel.app/landing/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Petani menanam padi di sawah bertingkat saat pagi.">
+<meta property="og:url" content="https://padiscan-ai.vercel.app/">
+<meta property="og:locale" content="id_ID">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="PadiScan — kenali penyakit daun padi sebelum menyebar">
+<meta name="twitter:description" content="Foto daun, ketahui kemungkinan penyakitnya, lihat bagian yang terserang, dan dapatkan langkah penanganan. Gratis untuk Android.">
+<meta name="twitter:image" content="https://padiscan-ai.vercel.app/landing/img/og-cover.jpg">
+<link rel="canonical" href="https://padiscan-ai.vercel.app/">
+<link rel="icon" type="image/svg+xml" href="landing/img/padiscan_logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Sora:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="landing/style.css">
+<noscript><style>.reveal{opacity:1;transform:none}.topbar{position:static;background:var(--paper);color:var(--ink);border-bottom:1px solid var(--line)}.hero{padding-top:64px}.hero-bg{animation:none}.scanline{animation:none}.ribbon-track{animation:none}.hero-card{animation:none}</style></noscript>
+</head>
+<body>
+
+<svg class="sprite" aria-hidden="true" focusable="false" width="0" height="0">
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M20.5 3.5C10 3.5 3.5 8 3.5 15a5 5 0 0 0 5 5c7 0 12-6.5 12-16.5Z"/><path d="M4 20c2.2-5.4 6.4-9.6 12-12"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.6 2.8 19.2a1.4 1.4 0 0 0 1.2 2.1h16a1.4 1.4 0 0 0 1.2-2.1L12 3.6Z"/><path d="M12 9v4.6"/><circle cx="12" cy="17.2" r=".7"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.2c.5 0 .97-.27 1.22-.7l.6-1.05A1.5 1.5 0 0 1 10.8 3.5h2.4c.52 0 1 .27 1.28.75l.6 1.05c.25.43.72.7 1.22.7h1.2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5v-8Z"/><circle cx="12" cy="12.5" r="3.4"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M4 12h16"/></symbol>
+  <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3.2c3.2 3.5 6 6.6 6 10a6 6 0 0 1-12 0c0-3.4 2.8-6.5 6-10Z"/></symbol>
+  <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6.2L5.2 17a2.4 2.4 0 0 0 2.1 3.6h9.4A2.4 2.4 0 0 0 18.8 17L14 9.2V3"/><path d="M7.5 14h9"/></symbol>
+  <symbol id="i-wind" viewBox="0 0 24 24"><path d="M3 8h11a2.5 2.5 0 1 0-2.5-2.5M3 12h15a2.5 2.5 0 1 1-2.5 2.5M3 16h8"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 21c5-2.5 7.5-6.4 7.5-11.2V5.2L12 3 4.5 5.2v4.6C4.5 14.6 7 18.5 12 21Z"/><path d="m8.8 11.8 2.2 2.2 4.4-4.6"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5V5.5Z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.2l3.2 2"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3 4v5h5"/><path d="M12 8.5V12l2.6 1.6"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M6.5 18h11a3.5 3.5 0 0 0 .4-7A5.5 5.5 0 0 0 7.3 9.4 4.3 4.3 0 0 0 6.5 18Z"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v11m0 0 4.2-4.2M12 14l-4.2-4.2"/><path d="M4.5 16.5v1.8A2.2 2.2 0 0 0 6.7 20.5h10.6a2.2 2.2 0 0 0 2.2-2.2v-1.8"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 5.5h3"/><circle cx="12" cy="18" r=".7"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15"/><path d="m13 6 6 6-6 6"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-bug" viewBox="0 0 24 24"><rect x="8" y="7" width="8" height="12" rx="4"/><path d="M8 10H5M19 10h-3M8 14H4.5M19.5 14H16M9.5 7 8 4.8M14.5 7 16 4.8M9.5 19l-1.5 2M14.5 19l1.5 2"/></symbol>
+  <symbol id="i-bacteria" viewBox="0 0 24 24"><path d="M5.6 14.4 12 8a3.5 3.5 0 0 1 5 5l-6.4 6.4a3.5 3.5 0 0 1-5-5Z"/><circle cx="9.2" cy="11.2" r=".9"/><circle cx="13" cy="15" r=".7"/><path d="M18 3.5v2M21 6h-2"/></symbol>
+  <symbol id="i-sprout" viewBox="0 0 24 24"><path d="M12 21v-8"/><path d="M12 13C12 9 9 6.5 4.5 6.5 4.5 11 7 13.5 12 13Z"/><path d="M12 15c0-3 2.5-5 6.5-5 0 3.7-2.2 5.6-6.5 5.6"/></symbol>
+  <symbol id="i-rice" viewBox="0 0 24 24"><path d="M12 21V7"/><path d="M12 12c-3 0-4.5-1.6-4.5-4.5C10.5 7.5 12 9 12 12ZM12 12c3 0 4.5-1.6 4.5-4.5C13.5 7.5 12 9 12 12ZM12 17c-3 0-4.5-1.6-4.5-4.5C10.5 12.5 12 14 12 17ZM12 17c3 0 4.5-1.6 4.5-4.5C13.5 12.5 12 14 12 17Z"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21c1-4 4-6 7.5-6s6.5 2 7.5 6"/></symbol>
+  <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M2 8.5a16 16 0 0 1 6-3.5M14 5.2a16 16 0 0 1 8 3.3M5 12a11 11 0 0 1 5-2.6M19 12a11 11 0 0 0-3-2M8 15.5a6 6 0 0 1 5-1.4"/><circle cx="12" cy="19" r=".8"/><path d="M3 3l18 18"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".7"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.4 3.8 5.3 3.8 8.5S14.5 18.1 12 20.5c-2.5-2.4-3.8-5.3-3.8-8.5S9.5 5.9 12 3.5Z"/></symbol>
+</svg>
+
+<a class="skip" href="#main">Langsung ke konten</a>
+
+<header class="topbar" id="topbar">
+  <a class="brand" href="#atas">
+    <img src="landing/img/padiscan_logo.svg" alt="" width="34" height="34">
+    <span>PadiScan</span>
+  </a>
+  <nav aria-label="Navigasi utama">
+    <a href="#penyakit"><svg class="ico" aria-hidden="true"><use href="#i-leaf"/></svg>Penyakit</a>
+    <a href="#cara-pakai"><svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg>Cara pakai</a>
+    <a href="#unduh"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Unduh</a>
+    <a href="#tanya"><svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>Tanya</a>
+  </nav>
+  <a class="btn btn-lime btn-sm" href="#unduh">
+    <svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>
+    Unduh APK
+  </a>
+</header>
+
+<main id="main">
+
+<!-- HERO -->
+<section class="hero" id="atas">
+  <div class="hero-bg" aria-hidden="true">
+    <picture>
+      <source media="(max-width:680px)" srcset="landing/img/hero-sawah-960.webp">
+      <img src="landing/img/hero-sawah.webp" width="1920" height="1272" alt="" fetchpriority="high">
+    </picture>
+  </div>
+  <div class="hero-scrim" aria-hidden="true"></div>
+  <span class="scanline" aria-hidden="true"></span>
+
+  <div class="wrap hero-inner">
+    <div class="hero-copy">
+      <p class="hero-kicker">
+        <svg class="ico" aria-hidden="true"><use href="#i-leaf"/></svg>
+        Untuk petani, penggarap, dan penyuluh
+      </p>
+      <h1>Daun padi bercak?<br><em>Kenali</em> sebelum menyebar.</h1>
+      <p class="hero-lede">
+        Satu foto daun sudah cukup untuk melihat kemungkinan penyakitnya, seberapa luas
+        bagian yang rusak, dan apa yang bisa dilakukan hari ini.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-lime" href="#unduh">
+          <svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>
+          Unduh APK gratis
+        </a>
+        <a class="btn btn-ghost" href="#penyakit">
+          <svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg>
+          Kenali 4 gejalanya
+        </a>
+      </div>
+      <ul class="hero-chips" aria-label="Ringkasan aplikasi">
+        <li><svg class="ico" aria-hidden="true"><use href="#i-wifi-off"/></svg>Tanpa sinyal</li>
+        <li><svg class="ico" aria-hidden="true"><use href="#i-user"/></svg>Tanpa akun</li>
+        <li><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg>Gratis, tanpa iklan</li>
+      </ul>
+    </div>
+
+    <aside class="hero-card" aria-label="Contoh hasil pemeriksaan">
+      <div class="hero-card-top">
+        <span class="dot" aria-hidden="true"></span>
+        <span>Contoh hasil</span>
+      </div>
+      <div class="hero-card-disease">
+        <span class="hero-card-ico"><svg class="ico" aria-hidden="true"><use href="#i-bug"/></svg></span>
+        <div>
+          <strong>Blas daun</strong>
+          <span>Jamur · sering saat lembap</span>
+        </div>
+      </div>
+      <ul class="hero-card-rows">
+        <li><svg class="ico" aria-hidden="true"><use href="#i-target"/></svg><span>Serangan</span><b>Sedang</b></li>
+        <li><svg class="ico" aria-hidden="true"><use href="#i-leaf"/></svg><span>Terserang</span><b>Helai daun</b></li>
+        <li><svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg><span>Tindakan</span><b>1–2 hari</b></li>
+      </ul>
+      <button class="hero-card-btn" type="button" aria-haspopup="dialog" data-open="blas">
+        Lihat rinciannya
+        <svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg>
+      </button>
+    </aside>
+  </div>
+
+  <a class="hero-scroll" href="#penyakit" aria-label="Gulir ke bagian penyakit">
+    <svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg>
+  </a>
+</section>
+
+<!-- RIBBON -->
+<div class="ribbon" aria-hidden="true">
+  <div class="ribbon-track">
+    <span><svg class="ico"><use href="#i-leaf"/></svg>Bercak belah ketupat</span>
+    <span><svg class="ico"><use href="#i-wind"/></svg>Daun menguning dari ujung</span>
+    <span><svg class="ico"><use href="#i-drop"/></svg>Bercak bulat berhalo kuning</span>
+    <span><svg class="ico"><use href="#i-sun"/></svg>Daun hijau merata</span>
+    <span><svg class="ico"><use href="#i-target"/></svg>Cek dulu, baru semprot</span>
+    <span><svg class="ico"><use href="#i-leaf"/></svg>Bercak belah ketupat</span>
+    <span><svg class="ico"><use href="#i-wind"/></svg>Daun menguning dari ujung</span>
+    <span><svg class="ico"><use href="#i-drop"/></svg>Bercak bulat berhalo kuning</span>
+    <span><svg class="ico"><use href="#i-sun"/></svg>Daun hijau merata</span>
+    <span><svg class="ico"><use href="#i-target"/></svg>Cek dulu, baru semprot</span>
+  </div>
+</div>
+
+<!-- PENYAKIT -->
+<section class="sec" id="penyakit">
+  <div class="wrap">
+    <header class="sec-head reveal">
+      <p class="eyebrow"><svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg>Kenali gejalanya</p>
+      <h2>Empat kondisi yang paling sering ditemui.</h2>
+      <p class="sec-intro">Bandingkan tanda di lapangan dengan foto berikut. Ketuk salah satu kartu untuk melihat gejala lengkap, penyebab, dan langkah yang dianjurkan.</p>
+    </header>
+
+    <div class="filters reveal" role="group" aria-label="Saring jenis penyakit">
+      <button class="chip is-on" type="button" data-filter="all" aria-pressed="true">Semua <span>4</span></button>
+      <button class="chip" type="button" data-filter="jamur" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-bug"/></svg>Jamur <span>2</span></button>
+      <button class="chip" type="button" data-filter="bakteri" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-bacteria"/></svg>Bakteri <span>1</span></button>
+      <button class="chip" type="button" data-filter="sehat" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-sprout"/></svg>Sehat <span>1</span></button>
+    </div>
+    <p class="filter-status visually-hidden" aria-live="polite" id="filter-status"></p>
+
+    <div class="dgrid">
+      <article class="dcard reveal" data-type="sehat" data-open="sehat">
+        <div class="dcard-foto">
+          <img src="landing/img/padi-sehat.webp" width="480" height="480" loading="lazy" alt="Rumpun padi hijau sehat tanpa bercak.">
+          <span class="dcard-zoom" aria-hidden="true"><svg class="ico"><use href="#i-plus"/></svg></span>
+          <span class="dbadge dbadge-ok"><svg class="ico" aria-hidden="true"><use href="#i-sprout"/></svg>Sehat</span>
+        </div>
+        <div class="dcard-body">
+          <h3>Padi Sehat</h3>
+          <p>Daun hijau rata dari pangkal ke ujung, tidak ada bercak. Tidak perlu disemprot.</p>
+          <button class="dcard-btn" type="button" aria-haspopup="dialog" data-open="sehat">Lihat rincian <svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        </div>
+      </article>
+
+      <article class="dcard reveal" data-type="jamur" data-open="blas">
+        <div class="dcard-foto">
+          <img src="landing/img/blas-daun.webp" width="768" height="576" loading="lazy" alt="Daun padi dengan bercak belah ketupat cokelat akibat blas.">
+          <span class="dcard-zoom" aria-hidden="true"><svg class="ico"><use href="#i-plus"/></svg></span>
+          <span class="dbadge"><svg class="ico" aria-hidden="true"><use href="#i-bug"/></svg>Jamur</span>
+        </div>
+        <div class="dcard-body">
+          <h3>Blas Daun</h3>
+          <p>Bercak belah ketupat, pusat keabu-abuan, tepi cokelat. Cepat meluas saat lembap.</p>
+          <button class="dcard-btn" type="button" aria-haspopup="dialog" data-open="blas">Lihat rincian <svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        </div>
+      </article>
+
+      <article class="dcard reveal" data-type="bakteri" data-open="hawar">
+        <div class="dcard-foto">
+          <img src="landing/img/hawar-daun-bakteri.webp" width="900" height="582" loading="lazy" alt="Petak padi menguning dan mengering akibat hawar daun bakteri.">
+          <span class="dcard-zoom" aria-hidden="true"><svg class="ico"><use href="#i-plus"/></svg></span>
+          <span class="dbadge dbadge-bac"><svg class="ico" aria-hidden="true"><use href="#i-bacteria"/></svg>Bakteri</span>
+        </div>
+        <div class="dcard-body">
+          <h3>Hawar Daun Bakteri</h3>
+          <p>Daun menguning lalu mengering dari ujung, tepi lesi bergelombang. Fungisida tidak menyembuhkan.</p>
+          <button class="dcard-btn" type="button" aria-haspopup="dialog" data-open="hawar">Lihat rincian <svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        </div>
+      </article>
+
+      <article class="dcard reveal" data-type="jamur" data-open="bercak">
+        <div class="dcard-foto">
+          <img src="landing/img/bercak-cokelat.webp" width="960" height="720" loading="lazy" alt="Dua helai daun padi dengan banyak bercak cokelat bulat.">
+          <span class="dcard-zoom" aria-hidden="true"><svg class="ico"><use href="#i-plus"/></svg></span>
+          <span class="dbadge"><svg class="ico" aria-hidden="true"><use href="#i-bug"/></svg>Jamur</span>
+        </div>
+        <div class="dcard-body">
+          <h3>Bercak Cokelat</h3>
+          <p>Bercak bulat cokelat dengan halo kuning, biasanya di daun tua. Sering soal pupuk.</p>
+          <button class="dcard-btn" type="button" aria-haspopup="dialog" data-open="bercak">Lihat rincian <svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        </div>
+      </article>
+    </div>
+
+    <div class="lain reveal">
+      <p><svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>Dua kondisi lain juga dikenali aplikasi:</p>
+      <ul>
+        <li><svg class="ico" aria-hidden="true"><use href="#i-leaf"/></svg>Hawar daun bergaris (scald)</li>
+        <li><svg class="ico" aria-hidden="true"><use href="#i-leaf"/></svg>Busuk pelepah</li>
+      </ul>
+      <p class="lain-note">Kalau foto bukan daun padi, PadiScan menolak menebak.</p>
+    </div>
+  </div>
+</section>
+
+<!-- CARA PAKAI -->
+<section class="sec sec-tint" id="cara-pakai">
+  <div class="wrap">
+    <header class="sec-head reveal">
+      <p class="eyebrow"><svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg>Cara pakai</p>
+      <h2>Tiga langkah, dari foto sampai tindakan.</h2>
+      <p class="sec-intro">Tidak ada pengaturan rumit. Buka aplikasi, ikuti tiga langkah ini di pinggir petak.</p>
+    </header>
+
+    <ol class="steps">
+      <li class="step reveal">
+        <div class="step-top">
+          <span class="step-ico"><svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg></span>
+          <span class="step-no">01</span>
+        </div>
+        <h3>Dekatkan kamera ke daun</h3>
+        <p>Isi layar dengan satu helai daun yang sakit. Hindari bayangan dan foto malam. Kalau gambar kurang jelas, aplikasi meminta memotret ulang.</p>
+        <span class="step-tip"><svg class="ico" aria-hidden="true"><use href="#i-sun"/></svg>Cahaya cukup, tidak blur</span>
+      </li>
+      <li class="step reveal">
+        <div class="step-top">
+          <span class="step-ico"><svg class="ico" aria-hidden="true"><use href="#i-scan"/></svg></span>
+          <span class="step-no">02</span>
+        </div>
+        <h3>Lihat penyakit dan bagian rusak</h3>
+        <p>Nama penyakit muncul bersama tanda pada daun yang terinfeksi. Geser tampilannya untuk mencocokkan dengan pengamatan Anda sendiri.</p>
+        <span class="step-tip"><svg class="ico" aria-hidden="true"><use href="#i-target"/></svg>Nama, tingkat, area terserang</span>
+      </li>
+      <li class="step reveal">
+        <div class="step-top">
+          <span class="step-ico"><svg class="ico" aria-hidden="true"><use href="#i-flask"/></svg></span>
+          <span class="step-no">03</span>
+        </div>
+        <h3>Ikuti saran penanganannya</h3>
+        <p>Obat, dosis sesuai label, pupuk, dan pengairan — disesuaikan dengan penyakit yang terbaca. Simpan ke riwayat petak untuk dibandingkan nanti.</p>
+        <span class="step-tip"><svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg>Saran singkat, bisa dijalankan</span>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<!-- KENAPA -->
+<section class="sec" id="kenapa">
+  <div class="wrap why-grid">
+    <figure class="why-figure reveal">
+      <img src="landing/img/petani-sawah.webp" width="900" height="600" loading="lazy"
+           alt="Seorang petani berdiri di antara rumpun padi menjelang panen.">
+      <div class="why-tag">
+        <svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg>
+        <div><strong>Satu foto</strong><span>jenis, bagian rusak, langkah</span></div>
+      </div>
+      <figcaption>
+        Foto: <a href="https://commons.wikimedia.org/wiki/File:Petani_Padi_Desa_Walahar.jpg">Kuncoro Widyo Rumpoko</a>,
+        CC BY-SA 4.0 — ilustrasi suasana, bukan pelanggan.
+      </figcaption>
+    </figure>
+
+    <div class="why-copy reveal">
+      <p class="eyebrow"><svg class="ico" aria-hidden="true"><use href="#i-alert"/></svg>Kenapa jangan menunggu</p>
+      <h2>Bercak kecil hari ini bisa jadi gagal panen nanti.</h2>
+      <p class="sec-intro">Tiga hal yang sering terjadi di sawah, dan kenapa membedakan penyakitnya penting.</p>
+      <ul class="why-list">
+        <li>
+          <span class="why-ico"><svg class="ico" aria-hidden="true"><use href="#i-wind"/></svg></span>
+          <div>
+            <h3>Blas menyebar lewat angin</h3>
+            <p>Spora jamur blas terbawa angin dan menetap di daun yang lembap. Serangan berat bisa mengeringkan daun sebelum malai terisi.</p>
+          </div>
+        </li>
+        <li>
+          <span class="why-ico"><svg class="ico" aria-hidden="true"><use href="#i-bacteria"/></svg></span>
+          <div>
+            <h3>Hawar bakteri tidak sembuh dengan fungisida</h3>
+            <p>Kresek disebabkan bakteri. Menyemprot fungisida hanya menghabiskan biaya; yang perlu dijaga adalah air, luka daun, dan kesehatan tanaman.</p>
+          </div>
+        </li>
+        <li>
+          <span class="why-ico"><svg class="ico" aria-hidden="true"><use href="#i-flask"/></svg></span>
+          <div>
+            <h3>Bercak cokelat sering soal pupuk</h3>
+            <p>Muncul saat nitrogen berlebih atau kalium kurang. Menambah semprotan tanpa memperbaiki pupuknya jarang menolong dalam jangka panjang.</p>
+          </div>
+        </li>
+      </ul>
+      <p class="why-note"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg>PadiScan membantu memilah: mana yang perlu disemprot, mana yang cukup diperbaiki pengairan dan pupuknya. Keputusan akhir tetap di tangan Anda dan penyuluh.</p>
+    </div>
+  </div>
+</section>
+
+<!-- FITUR + ILUSTRASI HP -->
+<section class="sec sec-tint" id="fitur">
+  <div class="wrap feat-grid">
+    <div class="phone-wrap reveal">
+      <div class="phone" aria-hidden="true">
+        <div class="phone-notch"></div>
+        <div class="phone-screen">
+          <img src="landing/img/blas-daun.webp" width="768" height="576" loading="lazy" alt="">
+          <div class="p-top"><span class="p-brand"><svg class="ico"><use href="#i-leaf"/></svg>PadiScan</span><span class="p-dot"></span></div>
+          <span class="p-scan"></span>
+          <span class="p-chip"><svg class="ico"><use href="#i-bug"/></svg>Blas daun</span>
+          <div class="p-sheet">
+            <span class="p-label">Hasil pemeriksaan</span>
+            <div class="p-row"><span>Serangan</span><b>Sedang</b></div>
+            <div class="p-row"><span>Terserang</span><b>Helai daun</b></div>
+            <div class="p-row"><span>Tindakan</span><b>1–2 hari</b></div>
+            <span class="p-btn"><svg class="ico"><use href="#i-flask"/></svg>Lihat tindakan</span>
+          </div>
+        </div>
+      </div>
+      <p class="phone-cap">Ilustrasi tampilan aplikasi</p>
+    </div>
+
+    <div class="feat-copy reveal">
+      <p class="eyebrow"><svg class="ico" aria-hidden="true"><use href="#i-phone"/></svg>Di dalam aplikasi</p>
+      <h2>Yang membantu setelah foto diambil.</h2>
+      <ul class="feat-list">
+        <li>
+          <span class="feat-ico"><svg class="ico" aria-hidden="true"><use href="#i-history"/></svg></span>
+          <div><h3>Riwayat per petak</h3><p>Simpan pemeriksaan tiap petak dan bandingkan dari minggu ke minggu.</p></div>
+        </li>
+        <li>
+          <span class="feat-ico"><svg class="ico" aria-hidden="true"><use href="#i-target"/></svg></span>
+          <div><h3>Bagian terserang ditandai</h3><p>Lihat area daun yang terinfeksi, bukan hanya namanya.</p></div>
+        </li>
+        <li>
+          <span class="feat-ico"><svg class="ico" aria-hidden="true"><use href="#i-flask"/></svg></span>
+          <div><h3>Saran yang bisa dijalankan</h3><p>Obat, dosis sesuai label, pupuk, dan pengairan.</p></div>
+        </li>
+        <li>
+          <span class="feat-ico"><svg class="ico" aria-hidden="true"><use href="#i-wifi-off"/></svg></span>
+          <div><h3>Panduan tanpa sinyal</h3><p>Saran dasar tetap muncul saat jaringan hilang.</p></div>
+        </li>
+        <li>
+          <span class="feat-ico"><svg class="ico" aria-hidden="true"><use href="#i-cloud"/></svg></span>
+          <div><h3>Sinkron antar HP, opsional</h3><p>Masuk akun agar riwayat petak bisa dibuka dari perangkat lain.</p></div>
+        </li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- UNDUH -->
+<section class="unduh" id="unduh">
+  <div class="wrap unduh-grid">
+    <div class="unduh-copy reveal">
+      <p class="eyebrow eyebrow-light"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Unduh</p>
+      <h2>Pasang PadiScan di HP.</h2>
+      <p>Versi 1.2.2, 7 Desember 2026. Pilih berkas sesuai usia HP Anda. Kalau tidak yakin, ambil yang bertanda disarankan.</p>
+      <ul class="unduh-meta">
+        <li><svg class="ico" aria-hidden="true"><use href="#i-phone"/></svg>Android 7 ke atas</li>
+        <li><svg class="ico" aria-hidden="true"><use href="#i-user"/></svg>Tanpa akun</li>
+        <li><svg class="ico" aria-hidden="true"><use href="#i-wifi-off"/></svg>Bisa tanpa sinyal</li>
+      </ul>
+
+      <ol class="install">
+        <li>
+          <span class="install-ico"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg></span>
+          <div><strong>Unduh berkasnya</strong><span>Ketuk salah satu tombol di samping, tunggu sampai selesai.</span></div>
+        </li>
+        <li>
+          <span class="install-ico"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg></span>
+          <div><strong>Izinkan pemasangan</strong><span>Android akan bertanya soal “sumber tidak dikenal” — izinkan untuk browser Anda.</span></div>
+        </li>
+        <li>
+          <span class="install-ico"><svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg></span>
+          <div><strong>Mulai memotret daun</strong><span>Buka PadiScan, izinkan kamera, lalu arahkan ke daun yang sakit.</span></div>
+        </li>
+      </ol>
+    </div>
+
+    <div class="unduh-card reveal">
+      <div class="unduh-head">
+        <img class="unduh-icon" src="landing/img/app-icon-160.webp" width="56" height="56" alt="" loading="lazy">
+        <div>
+          <strong>PadiScan</strong>
+          <span>Versi 1.2.2</span>
+        </div>
+        <span class="badge">Gratis</span>
+      </div>
+
+      <a class="dl" href="https://github.com/rhsa-fr/PadiScan/releases/download/v1.2.2/PadiScan-v1.2.2-arm64-v8a.apk">
+        <span class="dl-icon" aria-hidden="true"><svg class="ico"><use href="#i-phone"/></svg></span>
+        <span class="dl-body">
+          <span class="dl-title">HP tahun 2017 ke atas <em class="dl-tag">disarankan</em></span>
+          <span class="dl-note">Cocok untuk hampir semua HP sekarang</span>
+        </span>
+        <span class="dl-go"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Unduh</span>
+      </a>
+
+      <a class="dl" href="https://github.com/rhsa-fr/PadiScan/releases/download/v1.2.2/PadiScan-v1.2.2-armeabi-v7a.apk">
+        <span class="dl-icon" aria-hidden="true"><svg class="ico"><use href="#i-phone"/></svg></span>
+        <span class="dl-body">
+          <span class="dl-title">HP lama</span>
+          <span class="dl-note">Untuk perangkat 32-bit yang lebih tua</span>
+        </span>
+        <span class="dl-go"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Unduh</span>
+      </a>
+
+      <p class="unduh-link">
+        <a href="https://github.com/rhsa-fr/PadiScan/releases/tag/v1.2.2">Apa yang baru</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://github.com/rhsa-fr/PadiScan/releases">Versi lain</a>
+      </p>
+
+      <details class="unduh-details">
+        <summary><svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>Kenapa ada peringatan Play Protect?</summary>
+        <p>Aplikasi ini tidak ada di Play Store, jadi Android bisa menampilkan peringatan “aplikasi tidak dikenal”. Itu wajar untuk pemasangan dari luar toko. Unduh hanya dari halaman rilis <a href="https://github.com/rhsa-fr/PadiScan">rhsa-fr/PadiScan</a>.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- TANYA -->
+<section class="sec sec-tint" id="tanya">
+  <div class="wrap tanya-grid">
+    <div class="tanya-copy">
+      <header class="sec-head reveal">
+        <p class="eyebrow"><svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>Tanya jawab</p>
+        <h2>Hal yang sering ditanyakan.</h2>
+        <p class="sec-intro">Jawaban singkat sebelum Anda memasang aplikasinya.</p>
+      </header>
+      <div class="tanya-help reveal">
+        <svg class="ico" aria-hidden="true"><use href="#i-user"/></svg>
+        <div>
+          <strong>Masih ragu?</strong>
+          <p>Tunjukkan hasilnya ke penyuluh setempat. Aplikasi membantu membaca gejala, keputusan tetap di tangan Anda.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="faq reveal">
+      <details open>
+        <summary><svg class="ico" aria-hidden="true"><use href="#i-wifi-off"/></svg>Apakah perlu sinyal internet?</summary>
+        <p>Tidak untuk memeriksa foto. Pemeriksaan daun dan saran dasarnya berjalan di HP, jadi tetap bisa dipakai di petak yang tidak ada sinyal. Saran tambahan yang lebih lengkap memerlukan internet.</p>
+      </details>
+      <details>
+        <summary><svg class="ico" aria-hidden="true"><use href="#i-user"/></svg>Apakah harus punya akun?</summary>
+        <p>Tidak. Anda bisa langsung memotret tanpa mendaftar. Akun hanya diperlukan jika ingin menyimpan riwayat ke cloud dan membukanya dari HP lain.</p>
+      </details>
+      <details>
+        <summary><svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg>Bisa diandalkan?</summary>
+        <p>PadiScan adalah alat bantu, bukan pengganti pengamatan di lapangan. Hasilnya paling baik saat foto jelas, satu helai daun, dan cahaya cukup. Bandingkan selalu dengan gejala yang Anda lihat sendiri.</p>
+      </details>
+      <details>
+        <summary><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg>Kenapa tidak ada di Play Store?</summary>
+        <p>Aplikasi ini dibagikan langsung dari halaman rilis GitHub. Karena itu Android bisa menampilkan peringatan “aplikasi tidak dikenal” saat memasang. Unduh hanya dari halaman rilis resmi agar berkasnya tidak tertukar.</p>
+      </details>
+      <details>
+        <summary><svg class="ico" aria-hidden="true"><use href="#i-cloud"/></svg>Foto saya disimpan di mana?</summary>
+        <p>Foto diperiksa di perangkat. Riwayat tersimpan lokal di HP. Jika Anda masuk akun dan memilih sinkron, riwayat pemeriksaan disimpan ke akun agar bisa dibuka dari perangkat lain. Foto tidak dijual atau dipakai untuk iklan.</p>
+      </details>
+      <details>
+        <summary><svg class="ico" aria-hidden="true"><use href="#i-phone"/></svg>HP lama saya masih bisa?</summary>
+        <p>Bisa, selama Android 7 ke atas. Di halaman unduh tersedia berkas khusus untuk perangkat 32-bit yang lebih tua. Kalau tidak yakin, pilih tombol yang bertanda disarankan.</p>
+      </details>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-grid">
+    <div>
+      <a class="brand" href="#atas">
+        <img src="landing/img/padiscan_logo.svg" alt="" width="34" height="34">
+        <span>PadiScan</span>
+      </a>
+      <p class="footer-note">Alat bantu di lapangan untuk mengenali penyakit daun padi — bukan pengganti penyuluh.</p>
+    </div>
+    <nav aria-label="Tautan footer">
+      <a href="#penyakit"><svg class="ico" aria-hidden="true"><use href="#i-leaf"/></svg>Penyakit</a>
+      <a href="#cara-pakai"><svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg>Cara pakai</a>
+      <a href="#unduh"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Unduh</a>
+      <a href="https://github.com/rhsa-fr/PadiScan" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-globe"/></svg>GitHub</a>
+      <a href="https://github.com/rhsa-fr/PadiScan/issues" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-alert"/></svg>Laporkan masalah</a>
+    </nav>
+    <p class="credit">
+      Foto contoh: padi sehat dari kumpulan data uji <a href="https://paddydoctor.com/" rel="noopener">Paddy Doctor</a>;
+      blas daun oleh <a href="https://www.flickr.com/photos/32295574@N05/53804054611" rel="noopener">UGA Cooperative Extension</a> (CC BY-SA 2.0);
+      hawar daun bakteri oleh <a href="https://www.flickr.com/photos/86712369@N00/12826535534" rel="noopener">IRRI Images</a> (CC BY-NC-SA 2.0);
+      bercak cokelat oleh <a href="https://commons.wikimedia.org/wiki/File:Helminthosporium_oryzae_at_Oryza_sativa_(01).jpg" rel="noopener">William M. Brown Jr.</a>, Bugwood.org (CC BY 3.0 US).
+      Foto suasana sawah: <a href="https://commons.wikimedia.org/wiki/File:Petani_padi.jpg" rel="noopener">Imadedana</a> dan
+      <a href="https://commons.wikimedia.org/wiki/File:Petani_Padi_Desa_Walahar.jpg" rel="noopener">Kuncoro Widyo Rumpoko</a>,
+      CC BY-SA 4.0, Wikimedia Commons.
+    </p>
+  </div>
+</footer>
+
+<!-- RINCIAN PENYAKIT -->
+<dialog class="detail" id="detail" aria-labelledby="detail-title">
+  <article class="modal-card">
+    <button class="modal-x" type="button" data-close aria-label="Tutup rincian">
+      <svg class="ico" aria-hidden="true"><use href="#i-x"/></svg>
+    </button>
+    <div class="modal-hero">
+      <img id="detail-img" src="landing/img/blas-daun.webp" width="768" height="576" alt="Daun padi dengan bercak belah ketupat cokelat akibat blas.">
+      <span class="dbadge" id="detail-badge">
+        <svg class="ico" aria-hidden="true" id="detail-badge-ico"><use href="#i-bug"/></svg>
+        <span id="detail-kind">Jamur</span>
+      </span>
+    </div>
+    <div class="modal-body">
+      <p class="modal-kicker" id="detail-kicker">Kenali lebih dekat</p>
+      <h2 id="detail-title">Blas daun</h2>
+      <p class="modal-lead" id="detail-lead"></p>
+      <div class="modal-facts" id="detail-facts"></div>
+
+      <h3><svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg>Tanda di lapangan</h3>
+      <ul class="modal-list" id="detail-signs"></ul>
+
+      <h3><svg class="ico" aria-hidden="true"><use href="#i-flask"/></svg>Yang bisa dilakukan</h3>
+      <ol class="modal-steps" id="detail-steps"></ol>
+
+      <p class="modal-note">
+        <svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>
+        <span id="detail-note"></span>
+      </p>
+
+      <div class="modal-actions">
+        <a class="btn btn-lime" href="#unduh" data-close>
+          <svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>
+          Unduh PadiScan
+        </a>
+        <button class="btn btn-ghost-dark" type="button" data-close>Nanti saja</button>
+      </div>
+    </div>
+  </article>
+</dialog>
+
+<script src="landing/app.js" defer></script>
+</body>
+</html>
