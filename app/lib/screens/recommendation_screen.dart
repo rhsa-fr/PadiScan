@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -5,6 +7,7 @@ import '../models/diagnosis_result.dart';
 import '../models/recommendation.dart';
 import '../services/history_service.dart';
 import '../services/recommendation_service.dart';
+import '../services/sync_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ui_kit.dart';
 
@@ -57,9 +60,9 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
         _aiFallback = !recommendation.isFromLlm;
         _isLoading = false;
       });
-      final saved = await HistoryService.saveResult(
-        widget.result.copyWith(recommendation: recommendation),
-      );
+      final updated = widget.result.copyWith(recommendation: recommendation);
+      final saved = await HistoryService.saveResult(updated);
+      if (saved) unawaited(SyncService.pushOne(updated));
       if (!saved && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -90,9 +93,9 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
       _aiFallback = false;
       _isLoading = false;
     });
-    final saved = await HistoryService.saveResult(
-      widget.result.copyWith(recommendation: offline),
-    );
+    final updated = widget.result.copyWith(recommendation: offline);
+    final saved = await HistoryService.saveResult(updated);
+    if (saved) unawaited(SyncService.pushOne(updated));
     if (!saved && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
