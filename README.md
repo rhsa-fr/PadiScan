@@ -7,6 +7,8 @@
 
 > **PadiScan** adalah aplikasi visi komputer terpadu dan klasifikasi cerdas *on-device* untuk mendeteksi penyakit daun padi, mengukur rasio luas lesi nekrotik, menentukan skor keparahan (0–4), serta memvalidasi kelayakan citra (*Quality Gate*). Inferensi tetap berjalan tanpa internet; akun dan sinkronisasi riwayat memakai backend Supabase.
 
+> **Unduh APK:** [padiscan-ai.vercel.app](https://padiscan-ai.vercel.app/) · rilis terbaru [v1.2.2](../../releases/tag/v1.2.2)
+
 ---
 
 ## 🌾 Latar Belakang & Pendekatan Arsitektur
@@ -182,14 +184,18 @@ Untuk menghasilkan build statis: `flutter build web --release` (keluaran di `app
 
 ## 📦 Unduhan APK Rilis
 
-Berkas APK mandiri yang siap diinstal langsung ke perangkat Android petani/penyuluh tanpa perlu setup komputer dapat diunduh pada tab [**Releases**](../../releases):
+Cara termudah: buka **[padiscan-ai.vercel.app](https://padiscan-ai.vercel.app/)** — halaman unduh berbahasa Indonesia dengan panduan pemasangan dan rujukan gejala. Berkas APK juga tersedia di tab [**Releases**](../../releases).
+
+Rilis terbaru: [**v1.2.2**](../../releases/tag/v1.2.2) (7 Desember 2026).
 
 | Berkas Unduhan | Ukuran | Arsitektur Target | Keterangan |
 |---|:---:|:---:|---|
-| [**PadiScan-v1.0.0-arm64-v8a.apk**](../../releases/download/v1.0.0/PadiScan-v1.0.0-arm64-v8a.apk) | **29,1 MB** | **ARM64 (v8a)** | **Rekomendasi Utama** untuk 99% HP Android modern (RAM $\ge$ 3GB) |
-| [**PadiScan-v1.0.0-armeabi-v7a.apk**](../../releases/download/v1.0.0/PadiScan-v1.0.0-armeabi-v7a.apk) | **24,7 MB** | **ARM 32-bit (v7a)** | Untuk HP Android generasi lama |
-| [**PadiScan-v1.0.0-release.apk**](../../releases/download/v1.0.0/PadiScan-v1.0.0-release.apk) | 74,1 MB | Universal (Semua ABI) | Berisi semua arsitektur (arm64, armv7, x86_64) |
-| [**visikom_mobilenetv2_float16.tflite**](../../releases/download/v1.0.0/visikom_mobilenetv2_float16.tflite) | 4,32 MB | TFLite Runtime | Model bobot AI float16 untuk deployment edge |
+| [**PadiScan-v1.2.2-arm64-v8a.apk**](../../releases/download/v1.2.2/PadiScan-v1.2.2-arm64-v8a.apk) | **31,3 MB** | **ARM64 (v8a)** | **Disarankan** untuk hampir semua HP Android 2017 ke atas |
+| [**PadiScan-v1.2.2-armeabi-v7a.apk**](../../releases/download/v1.2.2/PadiScan-v1.2.2-armeabi-v7a.apk) | **27,1 MB** | **ARM 32-bit (v7a)** | Untuk perangkat Android lama |
+
+> APK ditandatangani dengan debug key dan tidak diterbitkan di Play Store. Android akan menampilkan peringatan "sumber tidak dikenal" saat pemasangan — unduh hanya dari halaman rilis ini.
+
+Aset pengembang dari rilis lama: [model TFLite float16 v1.0.0](../../releases/download/v1.0.0/visikom_mobilenetv2_float16.tflite) (4,32 MB).
 
 ---
 
